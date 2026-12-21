@@ -42,7 +42,7 @@ export const InstallGuide: React.FC<InstallGuideProps> = ({ compact = false }) =
       <div
         role="tablist"
         aria-label="Scegli dispositivo"
-        className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#0b0f1a] border border-[#1e2d47]"
+        className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-app border border-line"
       >
         {tabs.map((tab) => {
           const Icon = tab.icon;
@@ -69,7 +69,7 @@ export const InstallGuide: React.FC<InstallGuideProps> = ({ compact = false }) =
 
       {/* Step-by-step Instructions */}
       {platform === 'iphone' && (
-        <div className="rounded-xl bg-[#0b0f1a] border border-[#1e2d47] p-4 space-y-3">
+        <div className="rounded-xl bg-app border border-line p-4 space-y-3">
           <div className="text-xs font-semibold text-blue-400">
             iPhone &amp; iPad — tramite Safari
           </div>
@@ -121,7 +121,7 @@ export const InstallGuide: React.FC<InstallGuideProps> = ({ compact = false }) =
       )}
 
       {platform === 'android' && (
-        <div className="rounded-xl bg-[#0b0f1a] border border-[#1e2d47] p-4 space-y-3">
+        <div className="rounded-xl bg-app border border-line p-4 space-y-3">
           <div className="text-xs font-semibold text-emerald-400">
             Android — tramite Chrome o Edge
           </div>
@@ -173,7 +173,7 @@ export const InstallGuide: React.FC<InstallGuideProps> = ({ compact = false }) =
       )}
 
       {platform === 'web' && (
-        <div className="rounded-xl bg-[#0b0f1a] border border-[#1e2d47] p-4 space-y-3">
+        <div className="rounded-xl bg-app border border-line p-4 space-y-3">
           <div className="text-xs font-semibold text-cyan-400">
             Web Desktop — Windows, Mac e Chromebook
           </div>

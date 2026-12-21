@@ -30,8 +30,8 @@ export default defineConfig(() => {
           lang: 'it',
           description:
             'Gestione professionale ore lavorative, straordinari, trasferte, ferie e pagamenti con sincronizzazione cloud.',
-          theme_color: '#0b0f1a',
-          background_color: '#07142B',
+          theme_color: '#090c13',
+          background_color: '#090c13',
           display: 'standalone',
           orientation: 'portrait-primary',
           start_url: base,
@@ -123,12 +123,8 @@ export default defineConfig(() => {
             if (id.includes('node_modules/firebase') || id.includes('node_modules/@firebase')) {
               return 'vendor-firebase';
             }
-            if (id.includes('node_modules/chart.js') || id.includes('node_modules/react-chartjs-2')) {
-              return 'vendor-charts';
-            }
-            if (id.includes('node_modules/jspdf')) {
-              return 'vendor-pdf';
-            }
+            // chart.js and jspdf are left out on purpose: they are loaded on demand
+            // (LazyCharts.tsx, buildPdfBlob) and must not be preloaded with the shell.
             return undefined;
           },
         },

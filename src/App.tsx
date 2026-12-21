@@ -487,14 +487,14 @@ export default function App() {
   // 1. Initial auth / data splash screen
   if (!authReady || (user && dataLoading)) {
     return (
-      <div className="min-h-dvh bg-[#0b0f1a] text-slate-100 flex flex-col items-center justify-center p-6">
-        <div className="rounded-[24px] p-3 bg-[#151d2e] border border-[#1e2d47] shadow-2xl mb-4">
+      <div className="min-h-dvh bg-app text-slate-100 flex flex-col items-center justify-center p-6">
+        <div className="rounded-[24px] p-3 bg-surface border border-line shadow-2xl mb-4">
           <BrandLogo size={68} />
         </div>
         <div className="font-display text-2xl font-extrabold tracking-tight text-white">
           h<span className="text-blue-500">Tracker</span>
         </div>
-        <div className="mt-4 h-1.5 w-36 rounded-full bg-[#1c2640] overflow-hidden">
+        <div className="mt-4 h-1.5 w-36 rounded-full bg-surface-2 overflow-hidden">
           <div className="h-full w-1/2 rounded-full bg-blue-500 animate-pulse" />
         </div>
         <p className="mt-3 text-xs text-slate-400">
@@ -513,16 +513,16 @@ export default function App() {
 
   // 3. Authenticated multi-user app shell
   return (
-    <div className="min-h-dvh bg-[#0b0f1a] text-slate-100 flex">
+    <div className="min-h-dvh bg-app text-slate-100 flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 lg:left-0 lg:w-64 bg-[#111827] border-r border-[#1e2d47] z-30">
-        <div className="flex items-center gap-3 px-5 h-16 border-b border-[#1e2d47]">
+      <aside className="hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 lg:left-0 lg:w-64 bg-panel border-r border-line z-30">
+        <div className="flex items-center gap-3 px-5 h-16 border-b border-line">
           <BrandLogo size={34} />
           <div>
             <div className="font-display text-lg font-extrabold tracking-tight text-white leading-none">
               h<span className="text-blue-500">Tracker</span>
             </div>
-            <div className="text-[10px] font-num text-slate-500 mt-0.5">v{APP_VERSION} Cloud</div>
+            <div className="text-[10px] font-num text-slate-500 mt-0.5">{APP_VERSION}</div>
           </div>
         </div>
 
@@ -547,7 +547,7 @@ export default function App() {
             );
           })}
 
-          <div className="pt-4 mt-4 border-t border-[#1e2d47] space-y-1.5">
+          <div className="pt-4 mt-4 border-t border-line space-y-1.5">
             <div className="px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
               Strumenti Dati
             </div>
@@ -570,7 +570,7 @@ export default function App() {
           </div>
         </nav>
 
-        <div className="p-3 border-t border-[#1e2d47] space-y-2.5">
+        <div className="p-3 border-t border-line space-y-2.5">
           <PWAInstallButton variant="compact" />
           <button
             type="button"
@@ -582,7 +582,7 @@ export default function App() {
                 src={user.photoURL}
                 alt={settings.nome_utente}
                 referrerPolicy="no-referrer"
-                className="h-9 w-9 rounded-full object-cover border border-[#1e2d47] shrink-0"
+                className="h-9 w-9 rounded-full object-cover border border-line shrink-0"
               />
             ) : (
               <div className="h-9 w-9 rounded-full bg-gradient-to-br from-blue-600 to-cyan-500 flex items-center justify-center font-display text-xs font-extrabold text-white shrink-0">
@@ -610,7 +610,7 @@ export default function App() {
         )}
 
         {/* Mobile Top Bar (compact, <= 56px) */}
-        <header className="lg:hidden sticky top-0 z-30 h-14 pt-safe bg-[#0b0f1a]/92 backdrop-blur-xl border-b border-[#1e2d47] px-4 flex items-center justify-between">
+        <header className="lg:hidden sticky top-0 z-30 h-14 pt-safe bg-app/92 backdrop-blur-xl border-b border-line px-4 flex items-center justify-between">
           <button
             type="button"
             onClick={() => handleSwitchTab('dashboard')}
@@ -635,7 +635,7 @@ export default function App() {
                   src={user.photoURL}
                   alt={settings.nome_utente}
                   referrerPolicy="no-referrer"
-                  className="h-8 w-8 rounded-full object-cover border border-[#1e2d47]"
+                  className="h-8 w-8 rounded-full object-cover border border-line"
                 />
               ) : (
                 <div className="h-8 w-8 rounded-full bg-gradient-to-br from-blue-600 to-cyan-500 flex items-center justify-center font-display text-xs font-extrabold text-white">
@@ -719,7 +719,7 @@ export default function App() {
         {/* Mobile Bottom Navigation Bar */}
         <nav
           aria-label="Navigazione mobile"
-          className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#0b0f1a]/95 backdrop-blur-xl border-t border-[#1e2d47] pb-safe"
+          className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-app/95 backdrop-blur-xl border-t border-line pb-safe"
         >
           <div className="grid grid-cols-5 h-16 max-w-lg mx-auto px-1">
             {NAV_ITEMS.map((item) => {
@@ -798,7 +798,7 @@ export default function App() {
           className={`fixed top-5 left-1/2 -translate-x-1/2 z-[70] px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-semibold shadow-2xl border backdrop-blur-md max-w-[90vw] text-center ${
             toast.isErr
               ? 'bg-red-950/90 border-red-500/50 text-red-200'
-              : 'bg-[#151d2e]/95 border-emerald-500/40 text-emerald-300'
+              : 'bg-surface/95 border-emerald-500/40 text-emerald-300'
           }`}
         >
           {toast.msg}

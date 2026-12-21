@@ -48,7 +48,7 @@ export const DayRow: React.FC<DayRowProps> = ({ giorno, settings, onClick }) => 
     <button
       type="button"
       onClick={() => onClick(giorno)}
-      className="w-full min-h-[60px] flex items-center gap-3.5 py-3 px-2 -mx-2 rounded-xl border-b border-[#1e2d47]/70 last:border-b-0 hover:bg-white/[0.03] active:bg-white/[0.06] transition-colors text-left cursor-pointer"
+      className="w-full min-h-[60px] flex items-center gap-3.5 py-3 px-2 -mx-2 rounded-xl border-b border-line/70 last:border-b-0 hover:bg-white/[0.03] active:bg-white/[0.06] transition-colors text-left cursor-pointer"
     >
       <span className={`h-2.5 w-2.5 rounded-full shrink-0 ${dotColor}`} aria-hidden="true" />
 

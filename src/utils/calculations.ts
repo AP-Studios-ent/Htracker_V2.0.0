@@ -232,11 +232,15 @@ export function calculateBenchmark(
   return { avgRicavi: cnt > 0 ? tot / cnt : 0, count: cnt };
 }
 
+const EUR_FORMAT = new Intl.NumberFormat('it-IT', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+  // 'always' shows 1.250,00 instead of 1250,00 (it-IT groups only from 5 digits by default)
+  useGrouping: 'always' as unknown as boolean,
+});
+
 export function fmtEur(n: number): string {
-  return Number(n || 0).toLocaleString('it-IT', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+  return EUR_FORMAT.format(Number(n || 0));
 }
 
 export function fmtHours(n: number): string {

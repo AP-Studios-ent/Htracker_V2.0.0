@@ -50,9 +50,9 @@ const TOOLTIP_THEME = {
   padding: 10,
   displayColors: true,
   boxPadding: 5,
-  titleFont: { family: "'DM Sans', sans-serif", size: 12, weight: 'bold' as const },
-  bodyFont: { family: "'JetBrains Mono', monospace", size: 11 },
-  footerFont: { family: "'JetBrains Mono', monospace", size: 11, weight: 'bold' as const },
+  titleFont: { family: "Inter, sans-serif", size: 12, weight: 'bold' as const },
+  bodyFont: { family: "Inter, sans-serif", size: 11 },
+  footerFont: { family: "Inter, sans-serif", size: 11, weight: 'bold' as const },
 };
 
 // ─── 1. Recent 5 Days Stacked Bar Chart ───
@@ -129,7 +129,7 @@ export const RecentDaysChart: React.FC<RecentDaysChartProps> = ({ giorniByDate, 
           ctx.stroke();
 
           ctx.fillStyle = 'rgba(148, 163, 184, 0.7)';
-          ctx.font = "600 9px 'JetBrains Mono', monospace";
+          ctx.font = "600 9px Inter, sans-serif";
           ctx.textAlign = 'right';
           ctx.fillText(`${fmtHours(threshold)}h`, chartArea.right - 2, yPos - 4);
           ctx.restore();
@@ -151,7 +151,7 @@ export const RecentDaysChart: React.FC<RecentDaysChartProps> = ({ giorniByDate, 
               : isTodayArr[i]
                 ? '#f8fafc'
                 : '#cbd5e1';
-          ctx.font = "600 10px 'JetBrains Mono', monospace";
+          ctx.font = "600 10px Inter, sans-serif";
           ctx.fillText(`${fmtHours(tot)}h`, topEl.x, topEl.y - 6);
         });
         ctx.restore();
@@ -205,7 +205,7 @@ export const RecentDaysChart: React.FC<RecentDaysChartProps> = ({ giorniByDate, 
           ticks: {
             color: (ctx) => (isTodayArr[ctx.index] ? '#60a5fa' : '#94a3b8'),
             font: (ctx) => ({
-              family: "'DM Sans', sans-serif",
+              family: "Inter, sans-serif",
               size: 11,
               weight: isTodayArr[ctx.index] ? 'bold' : 'normal',
             }),
@@ -219,7 +219,7 @@ export const RecentDaysChart: React.FC<RecentDaysChartProps> = ({ giorniByDate, 
           grid: { color: 'rgba(148, 163, 184, 0.06)' },
           ticks: {
             color: '#64748b',
-            font: { family: "'JetBrains Mono', monospace", size: 10 },
+            font: { family: "Inter, sans-serif", size: 10 },
             stepSize: 2,
             callback: (v) => `${v}h`,
           },
@@ -391,7 +391,7 @@ export const MonthlyBarChart: React.FC<MonthlyBarChartProps> = ({
           border: { display: false },
           ticks: {
             color: '#64748b',
-            font: { family: "'JetBrains Mono', monospace", size: 9 },
+            font: { family: "Inter, sans-serif", size: 9 },
             maxRotation: 0,
             autoSkip: true,
             maxTicksLimit: 11,
@@ -405,7 +405,7 @@ export const MonthlyBarChart: React.FC<MonthlyBarChartProps> = ({
           border: { display: false },
           ticks: {
             color: '#64748b',
-            font: { family: "'JetBrains Mono', monospace", size: 10 },
+            font: { family: "Inter, sans-serif", size: 10 },
             stepSize: 2,
             callback: (v) => `${v}h`,
           },
@@ -552,7 +552,7 @@ export const DistributionDonutChart: React.FC<DistributionDonutChartProps> = ({
                   <span className="text-[10px] text-slate-400 w-7 text-right">{pct}%</span>
                 </div>
               </div>
-              <div className="h-1 rounded-full bg-[#0b0f1a] overflow-hidden">
+              <div className="h-1 rounded-full bg-app overflow-hidden">
                 <div
                   className="h-full rounded-full transition-all duration-500"
                   style={{ width: `${pct}%`, backgroundColor: item.color }}
@@ -616,7 +616,7 @@ export const AnnualEarningsChart: React.FC<AnnualEarningsChartProps> = ({
         ctx.stroke();
 
         ctx.fillStyle = '#fbbf24';
-        ctx.font = "600 10px 'JetBrains Mono', monospace";
+        ctx.font = "600 10px Inter, sans-serif";
         ctx.textAlign = 'right';
         ctx.fillText(`Media €${Math.round(avg)}`, chartArea.right - 2, yPos - 5);
         ctx.restore();
@@ -653,7 +653,7 @@ export const AnnualEarningsChart: React.FC<AnnualEarningsChartProps> = ({
           grid: { color: 'rgba(148, 163, 184, 0.06)' },
           ticks: {
             color: '#64748b',
-            font: { family: "'JetBrains Mono', monospace", size: 10 },
+            font: { family: "Inter, sans-serif", size: 10 },
             callback: (v) => `€${v}`,
           },
         },
@@ -661,7 +661,7 @@ export const AnnualEarningsChart: React.FC<AnnualEarningsChartProps> = ({
           stacked: true,
           border: { display: false },
           grid: { display: false },
-          ticks: { color: '#94a3b8', font: { family: "'DM Sans', sans-serif", size: 11 } },
+          ticks: { color: '#94a3b8', font: { family: "Inter, sans-serif", size: 11 } },
         },
       },
     };

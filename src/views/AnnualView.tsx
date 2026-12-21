@@ -8,7 +8,7 @@ import {
   formatItalianDate,
   getTrasfertaVal,
 } from '../utils/calculations';
-import { AnnualEarningsChart } from '../components/Charts';
+import { AnnualEarningsChart } from '../components/LazyCharts';
 import { DayRow } from '../components/DayRow';
 
 interface AnnualViewProps {
@@ -97,7 +97,7 @@ export const AnnualView: React.FC<AnnualViewProps> = ({
             type="button"
             aria-label="Anno precedente"
             onClick={() => onChangeYear(-1)}
-            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-[#151d2e] hover:bg-[#1c2640] border border-[#1e2d47] text-slate-200 cursor-pointer"
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-surface hover:bg-surface-2 border border-line text-slate-200 cursor-pointer"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -108,7 +108,7 @@ export const AnnualView: React.FC<AnnualViewProps> = ({
             type="button"
             aria-label="Anno successivo"
             onClick={() => onChangeYear(1)}
-            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-[#151d2e] hover:bg-[#1c2640] border border-[#1e2d47] text-slate-200 cursor-pointer"
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-surface hover:bg-surface-2 border border-line text-slate-200 cursor-pointer"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
@@ -117,7 +117,7 @@ export const AnnualView: React.FC<AnnualViewProps> = ({
 
       {/* Hero + Incassato Split */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        <div className="lg:col-span-7 rounded-2xl bg-gradient-to-br from-emerald-600/20 via-[#151d2e] to-blue-600/10 border border-emerald-500/30 p-5 flex flex-col justify-between">
+        <div className="lg:col-span-7 rounded-2xl bg-gradient-to-br from-emerald-600/20 via-surface to-blue-600/10 border border-emerald-500/30 p-5 flex flex-col justify-between">
           <div>
             <div className="text-xs font-medium text-emerald-300">
               Guadagni Totali {annualYear}
@@ -169,13 +169,13 @@ export const AnnualView: React.FC<AnnualViewProps> = ({
         </div>
 
         {/* Payments Progress & CTA */}
-        <div className="lg:col-span-5 rounded-2xl bg-[#151d2e] border border-[#1e2d47] p-5 flex flex-col justify-between">
+        <div className="lg:col-span-5 rounded-2xl bg-surface border border-line p-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between text-xs mb-2">
               <span className="text-slate-400">Percentuale incassata</span>
               <span className="font-num font-bold text-emerald-400">{stats.pct}%</span>
             </div>
-            <div className="h-2.5 rounded-full bg-[#0b0f1a] overflow-hidden">
+            <div className="h-2.5 rounded-full bg-app overflow-hidden">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-400 transition-all duration-500"
                 style={{ width: `${stats.pct}%` }}
@@ -183,13 +183,13 @@ export const AnnualView: React.FC<AnnualViewProps> = ({
             </div>
 
             <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
-              <div className="rounded-xl bg-[#0b0f1a] border border-[#1e2d47] p-3">
+              <div className="rounded-xl bg-app border border-line p-3">
                 <div className="text-slate-400">Già incassato</div>
                 <div className="font-num text-base font-bold text-amber-400 mt-0.5">
                   € {fmtEur(stats.totPag)}
                 </div>
               </div>
-              <div className="rounded-xl bg-[#0b0f1a] border border-[#1e2d47] p-3">
+              <div className="rounded-xl bg-app border border-line p-3">
                 <div className="text-slate-400">Da incassare</div>
                 <div className="font-num text-base font-bold text-emerald-400 mt-0.5">
                   € {fmtEur(stats.saldo)}
@@ -210,7 +210,7 @@ export const AnnualView: React.FC<AnnualViewProps> = ({
       </div>
 
       {/* Annual Chart */}
-      <div className="rounded-2xl bg-[#151d2e] border border-[#1e2d47] p-5">
+      <div className="rounded-2xl bg-surface border border-line p-5">
         <h2 className="text-xs font-semibold text-slate-300 mb-3">
           Andamento guadagni mensili · {annualYear}
         </h2>
@@ -219,12 +219,12 @@ export const AnnualView: React.FC<AnnualViewProps> = ({
 
       {/* Bottom 2-Column Split: Payments + Recent Movements */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="rounded-2xl bg-[#151d2e] border border-[#1e2d47] p-5">
+        <div className="rounded-2xl bg-surface border border-line p-5">
           <h2 className="font-display text-base font-bold text-white mb-3">
             Pagamenti ricevuti ({stats.pagAnno.length})
           </h2>
           {stats.pagAnno.length > 0 ? (
-            <div className="divide-y divide-[#1e2d47]">
+            <div className="divide-y divide-line">
               {stats.pagAnno.map((p) => (
                 <div key={p.id} className="flex items-center justify-between gap-3 py-3">
                   <div className="min-w-0">
@@ -254,7 +254,7 @@ export const AnnualView: React.FC<AnnualViewProps> = ({
           )}
         </div>
 
-        <div className="rounded-2xl bg-[#151d2e] border border-[#1e2d47] p-5">
+        <div className="rounded-2xl bg-surface border border-line p-5">
           <h2 className="font-display text-base font-bold text-white mb-3">
             Ultimi movimenti {annualYear}
           </h2>

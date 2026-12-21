@@ -1,5 +1,3 @@
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
 import type { Giorno, Pagamento, UserSettings } from '../types/htracker';
 import {
   calcExtra,
@@ -74,11 +72,16 @@ export function buildCsvBlob(
   return { blob, fileName };
 }
 
-export function buildPdfBlob(
+export async function buildPdfBlob(
   giorni: Giorno[],
   settings: UserSettings,
   labelPeriodo: string
-): { blob: Blob; fileName: string } {
+): Promise<{ blob: Blob; fileName: string }> {
+  // jsPDF is ~600 KB: load it only when a PDF is actually requested
+  const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ]);
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const fullName =
     `${settings.full_nome || ''} ${settings.cognome_utente || ''}`.trim() ||

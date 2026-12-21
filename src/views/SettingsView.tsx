@@ -62,14 +62,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </div>
 
       {/* Account & Cloud Card */}
-      <div className="rounded-2xl bg-[#151d2e] border border-[#1e2d47] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="rounded-2xl bg-surface border border-line p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5 min-w-0">
           {user.photoURL ? (
             <img
               src={user.photoURL}
               alt={user.displayName || 'Profilo Google'}
               referrerPolicy="no-referrer"
-              className="h-12 w-12 rounded-full border border-[#1e2d47] object-cover shrink-0"
+              className="h-12 w-12 rounded-full border border-line object-cover shrink-0"
             />
           ) : (
             <div className="h-12 w-12 rounded-full bg-gradient-to-br from-blue-800 to-blue-500 flex items-center justify-center font-display font-extrabold text-base text-white shrink-0">
@@ -101,7 +101,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </div>
 
       {/* Data Migration & Backup Card */}
-      <div className="rounded-2xl bg-[#151d2e] border border-[#1e2d47] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="rounded-2xl bg-surface border border-line p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="max-w-xl">
           <h2 className="font-display text-base font-bold text-white">
             Migrazione &amp; Backup Dati
@@ -124,7 +124,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <button
             type="button"
             onClick={onOpenExport}
-            className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#1c2640] hover:bg-[#243154] border border-[#1e2d47] text-slate-200 text-xs font-semibold px-4 py-2.5 transition-colors cursor-pointer whitespace-nowrap"
+            className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-slate-200 text-xs font-semibold px-4 py-2.5 transition-colors cursor-pointer whitespace-nowrap"
           >
             <Download className="h-4 w-4 text-blue-400" />
             <span>Esporta / Backup</span>
@@ -133,7 +133,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </div>
 
       {/* Dedicated Multi-Platform PWA Installation Guide */}
-      <div className="rounded-2xl bg-[#151d2e] border border-[#1e2d47] p-5 space-y-4">
+      <div className="rounded-2xl bg-surface border border-line p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-base font-bold text-white">
@@ -156,7 +156,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Profile */}
-          <div className="rounded-2xl bg-[#151d2e] border border-[#1e2d47] p-5 space-y-3.5">
+          <div className="rounded-2xl bg-surface border border-line p-5 space-y-3.5">
             <h2 className="text-xs font-semibold text-slate-400">Profilo & Report</h2>
             <div>
               <label className="block text-xs text-slate-400 mb-1">Username (Dashboard)</label>
@@ -165,7 +165,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 maxLength={80}
                 value={form.nome_utente}
                 onChange={(e) => setForm({ ...form, nome_utente: e.target.value })}
-                className="w-full min-h-[42px] rounded-xl bg-[#0b0f1a] border border-[#1e2d47] px-3.5 text-sm text-white focus:border-blue-500 focus:outline-none"
+                className="w-full min-h-[42px] rounded-xl bg-app border border-line px-3.5 text-sm text-white focus:border-blue-500 focus:outline-none"
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -176,7 +176,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   maxLength={80}
                   value={form.full_nome}
                   onChange={(e) => setForm({ ...form, full_nome: e.target.value })}
-                  className="w-full min-h-[42px] rounded-xl bg-[#0b0f1a] border border-[#1e2d47] px-3.5 text-sm text-white focus:border-blue-500 focus:outline-none"
+                  className="w-full min-h-[42px] rounded-xl bg-app border border-line px-3.5 text-sm text-white focus:border-blue-500 focus:outline-none"
                 />
               </div>
               <div>
@@ -186,7 +186,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   maxLength={80}
                   value={form.cognome_utente}
                   onChange={(e) => setForm({ ...form, cognome_utente: e.target.value })}
-                  className="w-full min-h-[42px] rounded-xl bg-[#0b0f1a] border border-[#1e2d47] px-3.5 text-sm text-white focus:border-blue-500 focus:outline-none"
+                  className="w-full min-h-[42px] rounded-xl bg-app border border-line px-3.5 text-sm text-white focus:border-blue-500 focus:outline-none"
                 />
               </div>
             </div>
@@ -197,13 +197,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 maxLength={160}
                 value={form.email_report}
                 onChange={(e) => setForm({ ...form, email_report: e.target.value })}
-                className="w-full min-h-[42px] rounded-xl bg-[#0b0f1a] border border-[#1e2d47] px-3.5 text-sm text-white focus:border-blue-500 focus:outline-none"
+                className="w-full min-h-[42px] rounded-xl bg-app border border-line px-3.5 text-sm text-white focus:border-blue-500 focus:outline-none"
               />
             </div>
           </div>
 
           {/* Work Schedule & Overtime */}
-          <div className="rounded-2xl bg-[#151d2e] border border-[#1e2d47] p-5 space-y-3.5">
+          <div className="rounded-2xl bg-surface border border-line p-5 space-y-3.5">
             <h2 className="text-xs font-semibold text-slate-400">Orario & Retribuzione</h2>
             <div className="flex items-center justify-between gap-4">
               <div>
@@ -219,7 +219,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 onChange={(e) =>
                   setForm({ ...form, ore_ordinarie: parseFloat(e.target.value) || 0 })
                 }
-                className="w-24 min-h-[42px] rounded-xl bg-[#0b0f1a] border border-[#1e2d47] px-3 text-right font-num text-sm text-white"
+                className="w-24 min-h-[42px] rounded-xl bg-app border border-line px-3 text-right font-num text-sm text-white"
               />
             </div>
 
@@ -237,11 +237,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 onChange={(e) =>
                   setForm({ ...form, ore_ordinarie_sabato: parseFloat(e.target.value) || 0 })
                 }
-                className="w-24 min-h-[42px] rounded-xl bg-[#0b0f1a] border border-[#1e2d47] px-3 text-right font-num text-sm text-white"
+                className="w-24 min-h-[42px] rounded-xl bg-app border border-line px-3 text-right font-num text-sm text-white"
               />
             </div>
 
-            <div className="flex items-center justify-between gap-4 pt-2 border-t border-[#1e2d47]">
+            <div className="flex items-center justify-between gap-4 pt-2 border-t border-line">
               <div>
                 <div className="text-sm font-medium text-white">Tariffa straordinario</div>
                 <div className="text-xs text-slate-400">€ per ora extra</div>
@@ -255,14 +255,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 onChange={(e) =>
                   setForm({ ...form, tariffa_straordinario: parseFloat(e.target.value) || 0 })
                 }
-                className="w-24 min-h-[42px] rounded-xl bg-[#0b0f1a] border border-[#1e2d47] px-3 text-right font-num text-sm text-white"
+                className="w-24 min-h-[42px] rounded-xl bg-app border border-line px-3 text-right font-num text-sm text-white"
               />
             </div>
           </div>
         </div>
 
         {/* Tariffe Trasferta */}
-        <div className="rounded-2xl bg-[#151d2e] border border-[#1e2d47] p-5">
+        <div className="rounded-2xl bg-surface border border-line p-5">
           <h2 className="text-xs font-semibold text-slate-400 mb-3.5">
             Tariffe Trasferta (€ / giorno netti)
           </h2>
@@ -278,7 +278,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 onChange={(e) =>
                   setForm({ ...form, trasferta_italia: parseFloat(e.target.value) || 0 })
                 }
-                className="w-full min-h-[42px] rounded-xl bg-[#0b0f1a] border border-[#1e2d47] px-3.5 font-num text-sm text-white"
+                className="w-full min-h-[42px] rounded-xl bg-app border border-line px-3.5 font-num text-sm text-white"
               />
             </div>
             <div>
@@ -292,7 +292,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 onChange={(e) =>
                   setForm({ ...form, trasferta_europa: parseFloat(e.target.value) || 0 })
                 }
-                className="w-full min-h-[42px] rounded-xl bg-[#0b0f1a] border border-[#1e2d47] px-3.5 font-num text-sm text-white"
+                className="w-full min-h-[42px] rounded-xl bg-app border border-line px-3.5 font-num text-sm text-white"
               />
             </div>
             <div>
@@ -306,7 +306,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 onChange={(e) =>
                   setForm({ ...form, trasferta_extra_ue: parseFloat(e.target.value) || 0 })
                 }
-                className="w-full min-h-[42px] rounded-xl bg-[#0b0f1a] border border-[#1e2d47] px-3.5 font-num text-sm text-white"
+                className="w-full min-h-[42px] rounded-xl bg-app border border-line px-3.5 font-num text-sm text-white"
               />
             </div>
           </div>

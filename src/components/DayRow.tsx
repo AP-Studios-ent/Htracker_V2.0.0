@@ -10,7 +10,7 @@ interface DayRowProps {
 }
 
 export const DayRow: React.FC<DayRowProps> = ({ giorno, settings, onClick }) => {
-  const c = calcExtra(giorno.ore_totali, giorno.is_sabato, giorno.is_ferie, settings);
+  const c = calcExtra(giorno.ore_totali, giorno.is_sabato, giorno.is_ferie, settings, giorno.data);
   const dt = new Date(`${giorno.data}T12:00:00`);
   const dateStr = dt.toLocaleDateString('it-IT', {
     weekday: 'short',
@@ -48,7 +48,7 @@ export const DayRow: React.FC<DayRowProps> = ({ giorno, settings, onClick }) => 
     <button
       type="button"
       onClick={() => onClick(giorno)}
-      className="w-full min-h-[60px] flex items-center gap-3.5 py-3 px-2 -mx-2 rounded-xl border-b border-[#1e2d47]/70 last:border-b-0 hover:bg-white/[0.03] active:bg-white/[0.06] transition-colors text-left cursor-pointer"
+      className="w-full min-h-[60px] flex items-center gap-3.5 py-3 px-2 -mx-2 rounded-xl border-b border-line/70 last:border-b-0 hover:bg-white/[0.03] active:bg-white/[0.06] transition-colors text-left cursor-pointer"
     >
       <span className={`h-2.5 w-2.5 rounded-full shrink-0 ${dotColor}`} aria-hidden="true" />
 
@@ -69,7 +69,7 @@ export const DayRow: React.FC<DayRowProps> = ({ giorno, settings, onClick }) => 
 
       <div className="text-right shrink-0">
         <div className="font-num text-sm font-bold text-white">
-          {giorno.is_ferie ? `${fmtHours(settings.ore_ordinarie)}h` : `${fmtHours(giorno.ore_totali)}h`}
+          {giorno.is_ferie ? `${fmtHours(c.ordinarie)}h` : `${fmtHours(giorno.ore_totali)}h`}
         </div>
         {!giorno.is_ferie && c.straordinarie > 0 && (
           <div className="font-num text-[11px] font-semibold text-amber-400 mt-0.5">

@@ -11,6 +11,8 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { HoursInput } from './HoursInput';
+import type { RateChangeScope } from '../firebase/useHTrackerData';
 import type {
   Giorno,
   GiornoInput,
@@ -22,6 +24,7 @@ import type {
 } from '../types/htracker';
 import {
   calcExtra,
+  getTrasfertaVal,
   fmtEur,
   fmtHours,
   formatItalianDate,
@@ -70,7 +73,7 @@ const ModalShell: React.FC<ModalShellProps> = ({ open, onClose, title, children 
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-md max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-[#151d2e] border-t sm:border border-[#1e2d47] p-6 shadow-2xl"
+        className="w-full sm:max-w-md max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-surface border-t sm:border border-line p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="sm:hidden w-10 h-1 rounded-full bg-white/20 mx-auto mb-4" />
@@ -118,7 +121,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
       onClick={onCancel}
     >
       <div
-        className="w-full max-w-sm rounded-3xl bg-[#151d2e] border border-[#1e2d47] p-6 shadow-2xl text-center"
+        className="w-full max-w-sm rounded-3xl bg-surface border border-line p-6 shadow-2xl text-center"
         onClick={(e) => e.stopPropagation()}
       >
         <h3 className="font-display text-lg font-bold text-white mb-2">{title}</h3>
@@ -127,7 +130,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
           <button
             type="button"
             onClick={onCancel}
-            className="flex-1 min-h-[44px] rounded-xl bg-[#1c2640] hover:bg-[#243154] border border-[#1e2d47] text-sm font-semibold text-slate-200 transition-colors cursor-pointer"
+            className="flex-1 min-h-[44px] rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-sm font-semibold text-slate-200 transition-colors cursor-pointer"
           >
             Annulla
           </button>
@@ -186,16 +189,15 @@ export const EditDayModal: React.FC<EditDayModalProps> = ({
 
   const parsedOre = parseFloat(ore) || 0;
   const isSabato = data ? new Date(`${data}T12:00:00`).getDay() === 6 : false;
-  const calc = calcExtra(isFerie ? settings.ore_ordinarie : parsedOre, isSabato, isFerie, settings);
+  const calc = calcExtra(isFerie ? settings.ore_ordinarie : parsedOre, isSabato, isFerie, settings, data);
   const trasfPay =
     !isFerie && isTrasferta
-      ? tariffa === 'europa'
-        ? settings.trasferta_europa
-        : tariffa === 'extra_ue'
-          ? settings.trasferta_extra_ue
-          : settings.trasferta_italia
+      ? getTrasfertaVal(
+          { is_trasferta: true, is_ferie: false, tariffa_trasferta: tariffa, data },
+          settings
+        )
       : 0;
-  const estPay = ricavoExtra(calc.straordinarie, settings) + trasfPay;
+  const estPay = ricavoExtra(calc.straordinarie, settings, data) + trasfPay;
 
   const handleSave = async () => {
     if (!data) return;
@@ -227,11 +229,11 @@ export const EditDayModal: React.FC<EditDayModalProps> = ({
             type="date"
             value={data}
             onChange={(e) => setData(e.target.value)}
-            className="w-full min-h-[46px] rounded-xl bg-[#0b0f1a] border border-[#1e2d47] px-3.5 text-sm text-white focus:border-blue-500 focus:outline-none"
+            className="w-full min-h-[46px] rounded-xl bg-app border border-line px-3.5 text-sm text-white focus:border-blue-500 focus:outline-none"
           />
         </div>
 
-        <div className="flex items-center justify-between py-2 border-b border-[#1e2d47]">
+        <div className="flex items-center justify-between py-2 border-b border-line">
           <span className="text-sm font-medium text-slate-200">Giorno di Ferie</span>
           <button
             type="button"
@@ -246,7 +248,7 @@ export const EditDayModal: React.FC<EditDayModalProps> = ({
               }
             }}
             className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors cursor-pointer ${
-              isFerie ? 'bg-cyan-500' : 'bg-[#1c2640] border border-[#1e2d47]'
+              isFerie ? 'bg-cyan-500' : 'bg-surface-2 border border-line'
             }`}
           >
             <span
@@ -259,38 +261,9 @@ export const EditDayModal: React.FC<EditDayModalProps> = ({
 
         {!isFerie && (
           <>
-            <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1.5">
-                Ore Totali Lavorate
-              </label>
-              <input
-                type="number"
-                step="0.5"
-                min="0"
-                max="24"
-                value={ore}
-                onChange={(e) => setOre(e.target.value)}
-                className="w-full min-h-[46px] rounded-xl bg-[#0b0f1a] border border-[#1e2d47] px-3.5 text-base font-num text-white focus:border-blue-500 focus:outline-none"
-              />
-              <div className="grid grid-cols-5 gap-1.5 mt-2">
-                {[8, 8.5, 9, 9.5, 10].map((v) => (
-                  <button
-                    key={v}
-                    type="button"
-                    onClick={() => setOre(String(v))}
-                    className={`min-h-[38px] rounded-lg text-xs font-num font-semibold border transition-colors cursor-pointer ${
-                      parsedOre === v
-                        ? 'bg-blue-600 border-blue-500 text-white'
-                        : 'bg-[#1c2640] border-[#1e2d47] text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    {v}h
-                  </button>
-                ))}
-              </div>
-            </div>
+            <HoursInput id="edit-hours-input" value={ore} onChange={setOre} />
 
-            <div className="flex items-center justify-between py-2 border-b border-[#1e2d47]">
+            <div className="flex items-center justify-between py-2 border-b border-line">
               <span className="text-sm font-medium text-slate-200">Trasferta</span>
               <button
                 type="button"
@@ -298,7 +271,7 @@ export const EditDayModal: React.FC<EditDayModalProps> = ({
                 aria-checked={isTrasferta}
                 onClick={() => setIsTrasferta(!isTrasferta)}
                 className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors cursor-pointer ${
-                  isTrasferta ? 'bg-blue-600' : 'bg-[#1c2640] border border-[#1e2d47]'
+                  isTrasferta ? 'bg-blue-600' : 'bg-surface-2 border border-line'
                 }`}
               >
                 <span
@@ -317,7 +290,7 @@ export const EditDayModal: React.FC<EditDayModalProps> = ({
                 <select
                   value={tariffa || 'italia'}
                   onChange={(e) => setTariffa(e.target.value as TariffaTrasferta)}
-                  className="w-full min-h-[46px] rounded-xl bg-[#0b0f1a] border border-[#1e2d47] px-3.5 text-sm text-white focus:border-blue-500 focus:outline-none"
+                  className="w-full min-h-[46px] rounded-xl bg-app border border-line px-3.5 text-sm text-white focus:border-blue-500 focus:outline-none"
                 >
                   <option value="italia">Italia (€{settings.trasferta_italia})</option>
                   <option value="europa">Europa (€{settings.trasferta_europa})</option>
@@ -335,12 +308,12 @@ export const EditDayModal: React.FC<EditDayModalProps> = ({
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder="Es. cantiere, lavoro da remoto…"
-            className="w-full rounded-xl bg-[#0b0f1a] border border-[#1e2d47] p-3.5 text-sm text-white focus:border-blue-500 focus:outline-none resize-none"
+            className="w-full rounded-xl bg-app border border-line p-3.5 text-sm text-white focus:border-blue-500 focus:outline-none resize-none"
           />
         </div>
 
         {/* Live calculation summary */}
-        <div className="rounded-xl bg-[#0b0f1a] border border-[#1e2d47] px-4 py-3 flex items-center justify-between text-xs">
+        <div className="rounded-xl bg-app border border-line px-4 py-3 flex items-center justify-between text-xs">
           <span className="text-slate-400">
             Ord. <strong className="font-num text-blue-400">{fmtHours(calc.ordinarie)}h</strong> · Extra{' '}
             <strong className="font-num text-amber-400">{fmtHours(calc.straordinarie)}h</strong>
@@ -415,7 +388,7 @@ export const AddPaymentModal: React.FC<AddPaymentModalProps> = ({ open, onClose,
             required
             value={data}
             onChange={(e) => setData(e.target.value)}
-            className="w-full min-h-[46px] rounded-xl bg-[#0b0f1a] border border-[#1e2d47] px-3.5 text-sm text-white focus:border-blue-500 focus:outline-none"
+            className="w-full min-h-[46px] rounded-xl bg-app border border-line px-3.5 text-sm text-white focus:border-blue-500 focus:outline-none"
           />
         </div>
         <div>
@@ -428,7 +401,7 @@ export const AddPaymentModal: React.FC<AddPaymentModalProps> = ({ open, onClose,
             placeholder="150.00"
             value={importo}
             onChange={(e) => setImporto(e.target.value)}
-            className="w-full min-h-[46px] rounded-xl bg-[#0b0f1a] border border-[#1e2d47] px-3.5 text-base font-num text-white focus:border-blue-500 focus:outline-none"
+            className="w-full min-h-[46px] rounded-xl bg-app border border-line px-3.5 text-base font-num text-white focus:border-blue-500 focus:outline-none"
           />
         </div>
         <div>
@@ -438,7 +411,7 @@ export const AddPaymentModal: React.FC<AddPaymentModalProps> = ({ open, onClose,
             placeholder="Es. bonifico luglio"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            className="w-full min-h-[46px] rounded-xl bg-[#0b0f1a] border border-[#1e2d47] px-3.5 text-sm text-white focus:border-blue-500 focus:outline-none"
+            className="w-full min-h-[46px] rounded-xl bg-app border border-line px-3.5 text-sm text-white focus:border-blue-500 focus:outline-none"
           />
         </div>
         <div className="flex gap-2.5 pt-2">
@@ -452,7 +425,7 @@ export const AddPaymentModal: React.FC<AddPaymentModalProps> = ({ open, onClose,
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 min-h-[46px] rounded-xl bg-[#1c2640] hover:bg-[#243154] text-slate-200 font-semibold text-sm transition-colors cursor-pointer"
+            className="flex-1 min-h-[46px] rounded-xl bg-surface-2 hover:bg-surface-3 text-slate-200 font-semibold text-sm transition-colors cursor-pointer"
           >
             Annulla
           </button>
@@ -514,7 +487,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         );
         title = `Report hTracker — ${labelPeriodo}`;
         if (format === 'pdf') {
-          const res = buildPdfBlob(targetDays, settings, labelPeriodo);
+          const res = await buildPdfBlob(targetDays, settings, labelPeriodo);
           blob = res.blob;
           fileName = res.fileName;
         } else {
@@ -563,7 +536,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   className={`min-h-[64px] flex flex-col items-center justify-center gap-1 rounded-xl border p-2.5 text-xs font-semibold transition-colors cursor-pointer ${
                     active
                       ? 'bg-blue-600/20 border-blue-500 text-white'
-                      : 'bg-[#0b0f1a] border-[#1e2d47] text-slate-400 hover:text-slate-200'
+                      : 'bg-app border-line text-slate-400 hover:text-slate-200'
                   }`}
                 >
                   <Icon className="h-4 w-4" />
@@ -583,7 +556,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             <select
               value={periodo}
               onChange={(e) => setPeriodo(e.target.value as ExportPeriod)}
-              className="w-full min-h-[46px] rounded-xl bg-[#0b0f1a] border border-[#1e2d47] px-3.5 text-sm text-white focus:border-blue-500 focus:outline-none"
+              className="w-full min-h-[46px] rounded-xl bg-app border border-line px-3.5 text-sm text-white focus:border-blue-500 focus:outline-none"
             >
               <option value="current">Mese visualizzato</option>
               <option value="last">Mese precedente</option>
@@ -594,7 +567,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         )}
 
         {format === 'json' && (
-          <p className="text-xs text-slate-400 bg-[#0b0f1a] border border-[#1e2d47] rounded-xl p-3.5 leading-relaxed">
+          <p className="text-xs text-slate-400 bg-app border border-line rounded-xl p-3.5 leading-relaxed">
             Il backup JSON include tutti i <strong className="text-white">{giorni.length} giorni</strong>,{' '}
             <strong className="text-white">{pagamenti.length} pagamenti</strong>, tariffe e obiettivi
             mensili, pronto per essere re-importato in qualsiasi momento.
@@ -617,7 +590,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               type="button"
               disabled={busy}
               onClick={() => handleExport(true)}
-              className="w-full min-h-[44px] flex items-center justify-center gap-2 rounded-xl bg-[#1c2640] hover:bg-[#243154] border border-[#1e2d47] text-slate-200 font-semibold text-sm transition-colors cursor-pointer disabled:opacity-60"
+              className="w-full min-h-[44px] flex items-center justify-center gap-2 rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-slate-200 font-semibold text-sm transition-colors cursor-pointer disabled:opacity-60"
             >
               <Share2 className="h-4 w-4 text-blue-400" />
               <span>Condividi / Invia via Email</span>
@@ -750,7 +723,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
         )}
 
         {/* Mode toggle */}
-        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#0b0f1a] border border-[#1e2d47]">
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-app border border-line">
           <button
             type="button"
             onClick={() => setPasteMode(false)}
@@ -792,7 +765,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
               className={`w-full min-h-[120px] rounded-2xl border-2 border-dashed flex flex-col items-center justify-center gap-2 p-4 text-center transition-colors cursor-pointer ${
                 dragging
                   ? 'border-emerald-400 bg-emerald-500/10'
-                  : 'border-[#1e2d47] hover:border-blue-500/60 bg-[#0b0f1a]/60'
+                  : 'border-line hover:border-blue-500/60 bg-app/60'
               }`}
             >
               <div className="h-10 w-10 rounded-xl bg-blue-500/15 text-blue-400 flex items-center justify-center">
@@ -813,13 +786,13 @@ export const ImportModal: React.FC<ImportModalProps> = ({
               value={rawText}
               onChange={(e) => setRawText(e.target.value)}
               placeholder="Incolla qui il contenuto di hTracker_migrazione.csv o di un backup JSON…"
-              className="w-full rounded-xl bg-[#0b0f1a] border border-[#1e2d47] p-3 text-xs font-num text-slate-200 focus:border-blue-500 focus:outline-none resize-none"
+              className="w-full rounded-xl bg-app border border-line p-3 text-xs font-num text-slate-200 focus:border-blue-500 focus:outline-none resize-none"
             />
             <button
               type="button"
               onClick={() => analyzeContent(rawText, 'Testo incollato')}
               disabled={!rawText.trim()}
-              className="w-full min-h-[42px] rounded-xl bg-[#1c2640] hover:bg-[#243154] text-xs font-semibold text-white transition-colors cursor-pointer disabled:opacity-50"
+              className="w-full min-h-[42px] rounded-xl bg-surface-2 hover:bg-surface-3 text-xs font-semibold text-white transition-colors cursor-pointer disabled:opacity-50"
             >
               Analizza Dati
             </button>
@@ -834,7 +807,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
         )}
 
         {parsed && (
-          <div className="rounded-2xl bg-[#0b0f1a] border border-emerald-500/35 p-4 space-y-3">
+          <div className="rounded-2xl bg-app border border-emerald-500/35 p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-sm font-semibold text-emerald-400">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
@@ -848,7 +821,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
 
             <div className="grid grid-cols-2 gap-3 text-xs">
               {parsed.giorni.length > 0 && (
-                <div className="rounded-xl bg-[#151d2e] border border-[#1e2d47] p-2.5">
+                <div className="rounded-xl bg-surface border border-line p-2.5">
                   <div className="text-slate-400">Giorni</div>
                   <div className="font-num text-base font-bold text-white mt-0.5">
                     {parsed.giorni.length}
@@ -856,7 +829,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                 </div>
               )}
               {parsed.pagamenti.length > 0 && (
-                <div className="rounded-xl bg-[#151d2e] border border-[#1e2d47] p-2.5">
+                <div className="rounded-xl bg-surface border border-line p-2.5">
                   <div className="text-slate-400">Pagamenti</div>
                   <div className="font-num text-base font-bold text-emerald-400 mt-0.5">
                     {parsed.pagamenti.length}
@@ -864,7 +837,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                 </div>
               )}
               {settingsCount > 0 && (
-                <div className="rounded-xl bg-[#151d2e] border border-[#1e2d47] p-2.5">
+                <div className="rounded-xl bg-surface border border-line p-2.5">
                   <div className="text-slate-400">Impostazioni</div>
                   <div className="text-xs font-semibold text-blue-400 mt-1">
                     {settingsCount} parametri
@@ -872,7 +845,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                 </div>
               )}
               {hasGoals && (
-                <div className="rounded-xl bg-[#151d2e] border border-[#1e2d47] p-2.5">
+                <div className="rounded-xl bg-surface border border-line p-2.5">
                   <div className="text-slate-400">Obiettivi</div>
                   <div className="text-xs font-semibold text-amber-400 mt-1">
                     12 mesi inclusi
@@ -891,7 +864,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
             </div>
 
             {parsed.warnings.length > 0 && (
-              <div className="space-y-1.5 pt-2 border-t border-[#1e2d47]">
+              <div className="space-y-1.5 pt-2 border-t border-line">
                 {parsed.warnings.map((w, i) => (
                   <p key={i} className="text-[11px] text-amber-300/90 leading-relaxed">
                     • {w}
@@ -908,7 +881,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                     {progress.done}/{progress.total}
                   </span>
                 </div>
-                <div className="h-2 rounded-full bg-[#1c2640] overflow-hidden">
+                <div className="h-2 rounded-full bg-surface-2 overflow-hidden">
                   <div
                     className="h-full bg-emerald-500 transition-all duration-200"
                     style={{
@@ -948,3 +921,120 @@ export const ImportModal: React.FC<ImportModalProps> = ({
   );
 };
 
+
+// ─── Rate change scope: retroactive or from a date ───
+interface RateScopeModalProps {
+  open: boolean;
+  changes: { label: string; from: string; to: string }[];
+  onCancel: () => void;
+  onConfirm: (scope: RateChangeScope) => void;
+}
+
+export const RateScopeModal: React.FC<RateScopeModalProps> = ({
+  open,
+  changes,
+  onCancel,
+  onConfirm,
+}) => {
+  const [mode, setMode] = useState<'dal' | 'retroattivo'>('dal');
+  const [dal, setDal] = useState(() => getTodayISO().slice(0, 8) + '01');
+
+  useEffect(() => {
+    if (open) {
+      setMode('dal');
+      setDal(getTodayISO().slice(0, 8) + '01');
+    }
+  }, [open]);
+
+  const options = [
+    {
+      id: 'dal' as const,
+      title: 'Da una data in poi',
+      desc: 'I giorni precedenti restano calcolati con le tariffe vecchie.',
+    },
+    {
+      id: 'retroattivo' as const,
+      title: 'Retroattivo su tutto lo storico',
+      desc: 'Ricalcola anche tutti i mesi passati con le nuove tariffe.',
+    },
+  ];
+
+  return (
+    <ModalShell open={open} onClose={onCancel} title="Applica le nuove tariffe">
+      <div className="space-y-4">
+        <ul className="rounded-xl bg-app border border-line divide-y divide-line text-sm">
+          {changes.map((c) => (
+            <li key={c.label} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+              <span className="text-slate-300">{c.label}</span>
+              <span className="font-num text-slate-400">
+                {c.from} <span className="text-slate-600">→</span>{' '}
+                <strong className="text-white">{c.to}</strong>
+              </span>
+            </li>
+          ))}
+        </ul>
+
+        <div role="radiogroup" aria-label="Da quando applicare" className="space-y-2">
+          {options.map((o) => {
+            const active = mode === o.id;
+            return (
+              <button
+                key={o.id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => setMode(o.id)}
+                className={`w-full text-left rounded-xl border px-4 py-3 transition-colors cursor-pointer ${
+                  active ? 'border-blue-500 bg-blue-500/10' : 'border-line bg-app hover:border-line-strong'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className={`h-4 w-4 rounded-full border-2 shrink-0 ${
+                      active ? 'border-blue-500 bg-blue-500 shadow-[inset_0_0_0_2px_var(--color-app)]' : 'border-slate-500'
+                    }`}
+                  />
+                  <span className="text-sm font-semibold text-white">{o.title}</span>
+                </div>
+                <p className="text-xs text-slate-400 mt-1 ml-6.5">{o.desc}</p>
+              </button>
+            );
+          })}
+        </div>
+
+        {mode === 'dal' && (
+          <div>
+            <label htmlFor="rate-from-date" className="block text-xs font-medium text-slate-400 mb-1.5">
+              Valide dal
+            </label>
+            <input
+              id="rate-from-date"
+              type="date"
+              value={dal}
+              onChange={(e) => setDal(e.target.value)}
+              className="w-full h-12 rounded-xl bg-app border border-line px-3.5 text-sm text-white focus:border-blue-500 focus:outline-none"
+            />
+          </div>
+        )}
+
+        <div className="flex gap-3 pt-1">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="flex-1 h-12 rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-sm font-semibold text-slate-200 transition-colors cursor-pointer"
+          >
+            Annulla
+          </button>
+          <button
+            type="button"
+            disabled={mode === 'dal' && dal.length !== 10}
+            onClick={() => onConfirm(mode === 'dal' ? { mode: 'dal', dal } : { mode: 'retroattivo' })}
+            className="flex-1 h-12 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-semibold text-white transition-colors cursor-pointer disabled:opacity-50"
+          >
+            Salva
+          </button>
+        </div>
+      </div>
+    </ModalShell>
+  );
+};

@@ -1,4 +1,5 @@
-import type { BenchmarkStats, Giorno, MonthStats, UserSettings } from '../types/htracker';
+import type { BenchmarkStats, Giorno, MonthStats, RatePeriod, UserSettings } from '../types/htracker';
+import { RATE_KEYS } from '../types/htracker';
 
 export const APP_VERSION = 'v2.0.0 Cloud';
 
@@ -129,17 +130,45 @@ export function isFestivo(iso: string): boolean {
   return cleanIso === toLocalISO(pasquetta);
 }
 
+/**
+ * Settings with the rates that were valid on `iso`, taken from the rate history.
+ * Without history (or without a date) the current settings are returned unchanged.
+ */
+export function settingsForDate(settings: UserSettings, iso?: string): UserSettings {
+  const storico = settings.tariffe_storico;
+  if (!iso || !storico || storico.length === 0) return settings;
+  const day = iso.slice(0, 10);
+  let period: RatePeriod = storico[0];
+  for (const p of storico) {
+    if (p.dal <= day) period = p;
+    else break;
+  }
+  const out: UserSettings = { ...settings };
+  for (const k of RATE_KEYS) out[k] = Number(period[k]);
+  return out;
+}
+
+/** Sundays and Italian public holidays: every hour worked counts as overtime. */
+export function isGiornoFestivo(iso?: string): boolean {
+  if (!iso || iso.length < 10) return false;
+  const d = new Date(`${iso.slice(0, 10)}T12:00:00`);
+  return d.getDay() === 0 || isFestivo(iso);
+}
+
 export function calcExtra(
   oreTot: number,
   isSabato: boolean,
   isFerie: boolean,
-  settings: UserSettings
+  settings: UserSettings,
+  iso?: string
 ): { ordinarie: number; straordinarie: number } {
-  const ordBase = Number(settings.ore_ordinarie ?? 8);
+  const s = settingsForDate(settings, iso);
+  const ordBase = Number(s.ore_ordinarie ?? 8);
+  const ordSabato = Number(s.ore_ordinarie_sabato ?? 0);
   if (isFerie) {
-    return { ordinarie: ordBase, straordinarie: 0 };
+    return { ordinarie: isSabato ? ordSabato : ordBase, straordinarie: 0 };
   }
-  const threshold = isSabato ? Number(settings.ore_ordinarie_sabato ?? 0) : ordBase;
+  const threshold = isGiornoFestivo(iso) ? 0 : isSabato ? ordSabato : ordBase;
   const safeOre = Math.max(0, Number(oreTot || 0));
   return {
     ordinarie: Math.min(safeOre, threshold),
@@ -147,23 +176,24 @@ export function calcExtra(
   };
 }
 
-export function ricavoExtra(extraHours: number, settings: UserSettings): number {
-  return extraHours * Number(settings.tariffa_straordinario ?? 12);
+export function ricavoExtra(extraHours: number, settings: UserSettings, iso?: string): number {
+  return extraHours * Number(settingsForDate(settings, iso).tariffa_straordinario ?? 12);
 }
 
 export function getTrasfertaVal(
-  g: Pick<Giorno, 'is_trasferta' | 'is_ferie' | 'tariffa_trasferta'>,
+  g: Pick<Giorno, 'is_trasferta' | 'is_ferie' | 'tariffa_trasferta'> & { data?: string },
   settings: UserSettings
 ): number {
   if (!g.is_trasferta || g.is_ferie) return 0;
+  const s = settingsForDate(settings, g.data);
   switch (g.tariffa_trasferta) {
     case 'europa':
-      return Number(settings.trasferta_europa ?? 25);
+      return Number(s.trasferta_europa ?? 25);
     case 'extra_ue':
-      return Number(settings.trasferta_extra_ue ?? 35);
+      return Number(s.trasferta_extra_ue ?? 35);
     case 'italia':
     default:
-      return Number(settings.trasferta_italia ?? 15);
+      return Number(s.trasferta_italia ?? 15);
   }
 }
 
@@ -187,12 +217,12 @@ export function computeMonth(
   for (const g of gg) {
     if (g.is_ferie) {
       totFerie++;
-      totOrd += Number(settings.ore_ordinarie ?? 8);
+      totOrd += calcExtra(0, g.is_sabato, true, settings, g.data).ordinarie;
     } else {
-      const c = calcExtra(g.ore_totali, g.is_sabato, false, settings);
+      const c = calcExtra(g.ore_totali, g.is_sabato, false, settings, g.data);
       totOrd += c.ordinarie;
       totExtra += c.straordinarie;
-      totRicavi += ricavoExtra(c.straordinarie, settings);
+      totRicavi += ricavoExtra(c.straordinarie, settings, g.data);
       if (g.is_trasferta) {
         totTrasferta += getTrasfertaVal(g, settings);
       }
@@ -232,11 +262,15 @@ export function calculateBenchmark(
   return { avgRicavi: cnt > 0 ? tot / cnt : 0, count: cnt };
 }
 
+const EUR_FORMAT = new Intl.NumberFormat('it-IT', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+  // 'always' shows 1.250,00 instead of 1250,00 (it-IT groups only from 5 digits by default)
+  useGrouping: 'always' as unknown as boolean,
+});
+
 export function fmtEur(n: number): string {
-  return Number(n || 0).toLocaleString('it-IT', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+  return EUR_FORMAT.format(Number(n || 0));
 }
 
 export function fmtHours(n: number): string {

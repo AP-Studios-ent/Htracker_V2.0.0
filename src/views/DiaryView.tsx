@@ -45,11 +45,11 @@ export const DiaryView: React.FC<DiaryViewProps> = ({ giorni, settings, onOpenEd
         if (typeFilter === 'ferie' && !g.is_ferie) return false;
         if (typeFilter === 'ordinario') {
           if (g.is_ferie) return false;
-          if (calcExtra(g.ore_totali, g.is_sabato, false, settings).straordinarie > 0) return false;
+          if (calcExtra(g.ore_totali, g.is_sabato, false, settings, g.data).straordinarie > 0) return false;
         }
         if (typeFilter === 'extra') {
           if (g.is_ferie) return false;
-          if (calcExtra(g.ore_totali, g.is_sabato, false, settings).straordinarie <= 0) return false;
+          if (calcExtra(g.ore_totali, g.is_sabato, false, settings, g.data).straordinarie <= 0) return false;
         }
         if (typeFilter === 'trasferta' && (!g.is_trasferta || g.is_ferie)) return false;
 
@@ -73,10 +73,10 @@ export const DiaryView: React.FC<DiaryViewProps> = ({ giorni, settings, onOpenEd
     let totalExtra = 0;
     let totalEur = 0;
     for (const g of filteredList) {
-      const c = calcExtra(g.ore_totali, g.is_sabato, g.is_ferie, settings);
-      totalHours += g.is_ferie ? settings.ore_ordinarie : g.ore_totali;
+      const c = calcExtra(g.ore_totali, g.is_sabato, g.is_ferie, settings, g.data);
+      totalHours += g.is_ferie ? c.ordinarie : g.ore_totali;
       totalExtra += c.straordinarie;
-      totalEur += ricavoExtra(c.straordinarie, settings) + getTrasfertaVal(g, settings);
+      totalEur += ricavoExtra(c.straordinarie, settings, g.data) + getTrasfertaVal(g, settings);
     }
     return { totalHours, totalExtra, totalEur };
   }, [filteredList, settings]);
@@ -146,7 +146,7 @@ export const DiaryView: React.FC<DiaryViewProps> = ({ giorni, settings, onOpenEd
               className={`min-h-[36px] px-3.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
                 typeFilter === f.id
                   ? 'bg-blue-600 border-blue-500 text-white'
-                  : 'bg-[#151d2e] border-[#1e2d47] text-slate-300 hover:text-white'
+                  : 'bg-surface border-line text-slate-300 hover:text-white'
               }`}
             >
               {f.label}
@@ -163,8 +163,8 @@ export const DiaryView: React.FC<DiaryViewProps> = ({ giorni, settings, onOpenEd
             }}
             className={`min-h-[34px] px-3 rounded-xl text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
               monthFilter === 'all'
-                ? 'bg-[#1c2640] border-blue-500/50 text-blue-300'
-                : 'bg-[#151d2e] border-[#1e2d47] text-slate-400 hover:text-slate-200'
+                ? 'bg-surface-2 border-blue-500/50 text-blue-300'
+                : 'bg-surface border-line text-slate-400 hover:text-slate-200'
             }`}
           >
             Tutti i Mesi
@@ -179,8 +179,8 @@ export const DiaryView: React.FC<DiaryViewProps> = ({ giorni, settings, onOpenEd
               }}
               className={`min-h-[34px] px-3 rounded-xl text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
                 monthFilter === m.key
-                  ? 'bg-[#1c2640] border-blue-500/50 text-blue-300'
-                  : 'bg-[#151d2e] border-[#1e2d47] text-slate-400 hover:text-slate-200'
+                  ? 'bg-surface-2 border-blue-500/50 text-blue-300'
+                  : 'bg-surface border-line text-slate-400 hover:text-slate-200'
               }`}
             >
               {MONTHS_SHORT_IT[m.m - 1]} {m.y}
@@ -198,7 +198,7 @@ export const DiaryView: React.FC<DiaryViewProps> = ({ giorni, settings, onOpenEd
               setPage(1);
             }}
             placeholder="Cerca per nota o data (es. 2026-06)…"
-            className="w-full min-h-[44px] rounded-xl bg-[#151d2e] border border-[#1e2d47] pl-10 pr-4 text-sm text-white placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
+            className="w-full min-h-[44px] rounded-xl bg-surface border border-line pl-10 pr-4 text-sm text-white placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
           />
         </div>
       </div>
@@ -223,7 +223,7 @@ export const DiaryView: React.FC<DiaryViewProps> = ({ giorni, settings, onOpenEd
       </div>
 
       {/* List Card */}
-      <div className="rounded-2xl bg-[#151d2e] border border-[#1e2d47] px-4 py-2">
+      <div className="rounded-2xl bg-surface border border-line px-4 py-2">
         {pageItems.length > 0 ? (
           pageItems.map((g) => (
             <DayRow key={g.id} giorno={g} settings={settings} onClick={onOpenEdit} />
@@ -242,7 +242,7 @@ export const DiaryView: React.FC<DiaryViewProps> = ({ giorni, settings, onOpenEd
             type="button"
             disabled={safePage <= 1}
             onClick={() => setPage(safePage - 1)}
-            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl bg-[#151d2e] border border-[#1e2d47] text-slate-200 disabled:opacity-40 cursor-pointer"
+            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl bg-surface border border-line text-slate-200 disabled:opacity-40 cursor-pointer"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -253,7 +253,7 @@ export const DiaryView: React.FC<DiaryViewProps> = ({ giorni, settings, onOpenEd
             type="button"
             disabled={safePage >= totalPages}
             onClick={() => setPage(safePage + 1)}
-            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl bg-[#151d2e] border border-[#1e2d47] text-slate-200 disabled:opacity-40 cursor-pointer"
+            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl bg-surface border border-line text-slate-200 disabled:opacity-40 cursor-pointer"
           >
             <ChevronRight className="h-4 w-4" />
           </button>

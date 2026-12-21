@@ -1,5 +1,3 @@
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
 import type { Giorno, Pagamento, UserSettings } from '../types/htracker';
 import {
   calcExtra,
@@ -53,7 +51,7 @@ export function buildCsvBlob(
   const lines = giorni.map((g) => {
     const d = new Date(`${g.data}T12:00:00`);
     const weekday = d.toLocaleDateString('it-IT', { weekday: 'short' }).toUpperCase();
-    const c = calcExtra(g.ore_totali, g.is_sabato, g.is_ferie, settings);
+    const c = calcExtra(g.ore_totali, g.is_sabato, g.is_ferie, settings, g.data);
     const note = cleanNote(g.note).replace(/"/g, '""');
     return [
       g.data,
@@ -74,11 +72,16 @@ export function buildCsvBlob(
   return { blob, fileName };
 }
 
-export function buildPdfBlob(
+export async function buildPdfBlob(
   giorni: Giorno[],
   settings: UserSettings,
   labelPeriodo: string
-): { blob: Blob; fileName: string } {
+): Promise<{ blob: Blob; fileName: string }> {
+  // jsPDF is ~600 KB: load it only when a PDF is actually requested
+  const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ]);
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const fullName =
     `${settings.full_nome || ''} ${settings.cognome_utente || ''}`.trim() ||
@@ -107,21 +110,21 @@ export function buildPdfBlob(
   let totFerie = 0;
 
   const rows = giorni.map((g) => {
-    const c = calcExtra(g.ore_totali, g.is_sabato, g.is_ferie, settings);
+    const c = calcExtra(g.ore_totali, g.is_sabato, g.is_ferie, settings, g.data);
     const trasfVal = getTrasfertaVal(g, settings);
     if (g.is_ferie) {
       totFerie++;
-      totOre += settings.ore_ordinarie;
+      totOre += c.ordinarie;
     } else {
       totOre += g.ore_totali;
       totExtra += c.straordinarie;
-      totExtraEur += ricavoExtra(c.straordinarie, settings);
+      totExtraEur += ricavoExtra(c.straordinarie, settings, g.data);
       totTrasfEur += trasfVal;
     }
     return [
       formatItalianDate(g.data),
       g.is_ferie ? 'FERIE' : g.is_sabato ? 'Sabato' : 'Lavoro',
-      `${fmtHours(g.is_ferie ? settings.ore_ordinarie : g.ore_totali)}h`,
+      `${fmtHours(g.is_ferie ? c.ordinarie : g.ore_totali)}h`,
       c.straordinarie > 0 ? `+${fmtHours(c.straordinarie)}h` : '—',
       g.is_trasferta ? `${(g.tariffa_trasferta || 'italia').toUpperCase()} (€${fmtEur(trasfVal)})` : '—',
       cleanNote(g.note) || '—',

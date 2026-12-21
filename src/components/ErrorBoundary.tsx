@@ -38,12 +38,12 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-dvh bg-[#0b0f1a] text-slate-100 flex items-center justify-center p-6">
-          <div className="w-full max-w-md rounded-2xl bg-[#151d2e] border border-[#1e2d47] p-7 text-center">
+        <div className="min-h-dvh bg-app text-slate-100 flex items-center justify-center p-6">
+          <div className="w-full max-w-md rounded-2xl bg-surface border border-line p-7 text-center">
             <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-red-500/15 text-red-400">
               <AlertTriangle className="h-6 w-6" />
             </div>
-            <h2 className="font-['Syne'] text-xl font-bold text-white mb-2">
+            <h2 className="font-display text-xl font-bold text-white mb-2">
               Errore di sincronizzazione
             </h2>
             <p className="text-sm text-slate-400 leading-relaxed mb-6">{this.state.message}</p>

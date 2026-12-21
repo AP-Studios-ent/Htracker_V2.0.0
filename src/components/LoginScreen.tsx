@@ -12,7 +12,7 @@ interface LoginScreenProps {
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, authError, loading }) => {
   return (
-    <div className="min-h-dvh bg-[#0b0f1a] text-slate-100 flex flex-col items-center justify-center px-5 py-10 relative overflow-hidden">
+    <div className="min-h-dvh bg-app text-slate-100 flex flex-col items-center justify-center px-5 py-10 relative overflow-hidden">
       {/* Subtle radial atmosphere */}
       <div
         className="pointer-events-none fixed inset-0"
@@ -25,7 +25,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, authError, lo
       <div className="relative z-10 w-full max-w-md">
         {/* Brand mark */}
         <div className="flex flex-col items-center text-center mb-8">
-          <div className="mb-5 rounded-[28px] p-3 bg-[#151d2e] border border-[#1e2d47] shadow-2xl shadow-blue-950/40">
+          <div className="mb-5 rounded-[28px] p-3 bg-surface border border-line shadow-2xl shadow-blue-950/40">
             <BrandLogo size={84} />
           </div>
           <h1 className="font-display text-4xl font-extrabold tracking-tight text-white text-balance">
@@ -37,7 +37,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, authError, lo
         </div>
 
         {/* Main login surface */}
-        <div className="rounded-3xl bg-[#151d2e] border border-[#1e2d47] p-6 sm:p-8 shadow-2xl">
+        <div className="rounded-3xl bg-surface border border-line p-6 sm:p-8 shadow-2xl">
           <div className="space-y-4 mb-7">
             <div className="flex items-start gap-3.5">
               <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-500/10 text-blue-400">

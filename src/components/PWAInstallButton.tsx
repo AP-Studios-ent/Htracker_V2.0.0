@@ -51,8 +51,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
           onClick={() => setShowGuide(true)}
           className={
             variant === 'full'
-              ? 'w-full min-h-[44px] flex items-center justify-center gap-2 rounded-xl bg-[#1c2640] hover:bg-[#233050] border border-[#1e2d47] text-slate-200 font-semibold text-sm px-4 py-3 transition-colors cursor-pointer whitespace-nowrap'
-              : 'min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-[#1c2640] hover:bg-[#233050] border border-[#1e2d47] text-slate-200 text-xs font-semibold px-3 py-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0'
+              ? 'w-full min-h-[44px] flex items-center justify-center gap-2 rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-slate-200 font-semibold text-sm px-4 py-3 transition-colors cursor-pointer whitespace-nowrap'
+              : 'min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-slate-200 text-xs font-semibold px-3 py-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0'
           }
         >
           <Smartphone className="h-4 w-4 shrink-0 text-blue-400" />
@@ -65,7 +65,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
             onClick={() => setShowGuide(false)}
           >
             <div
-              className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-3xl bg-[#151d2e] border border-[#1e2d47] p-6 shadow-2xl"
+              className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-3xl bg-surface border border-line p-6 shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between mb-4">

@@ -45,11 +45,11 @@ export const DiaryView: React.FC<DiaryViewProps> = ({ giorni, settings, onOpenEd
         if (typeFilter === 'ferie' && !g.is_ferie) return false;
         if (typeFilter === 'ordinario') {
           if (g.is_ferie) return false;
-          if (calcExtra(g.ore_totali, g.is_sabato, false, settings).straordinarie > 0) return false;
+          if (calcExtra(g.ore_totali, g.is_sabato, false, settings, g.data).straordinarie > 0) return false;
         }
         if (typeFilter === 'extra') {
           if (g.is_ferie) return false;
-          if (calcExtra(g.ore_totali, g.is_sabato, false, settings).straordinarie <= 0) return false;
+          if (calcExtra(g.ore_totali, g.is_sabato, false, settings, g.data).straordinarie <= 0) return false;
         }
         if (typeFilter === 'trasferta' && (!g.is_trasferta || g.is_ferie)) return false;
 
@@ -73,10 +73,10 @@ export const DiaryView: React.FC<DiaryViewProps> = ({ giorni, settings, onOpenEd
     let totalExtra = 0;
     let totalEur = 0;
     for (const g of filteredList) {
-      const c = calcExtra(g.ore_totali, g.is_sabato, g.is_ferie, settings);
-      totalHours += g.is_ferie ? settings.ore_ordinarie : g.ore_totali;
+      const c = calcExtra(g.ore_totali, g.is_sabato, g.is_ferie, settings, g.data);
+      totalHours += g.is_ferie ? c.ordinarie : g.ore_totali;
       totalExtra += c.straordinarie;
-      totalEur += ricavoExtra(c.straordinarie, settings) + getTrasfertaVal(g, settings);
+      totalEur += ricavoExtra(c.straordinarie, settings, g.data) + getTrasfertaVal(g, settings);
     }
     return { totalHours, totalExtra, totalEur };
   }, [filteredList, settings]);

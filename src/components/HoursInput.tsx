@@ -12,7 +12,7 @@ interface TimeRange {
 const MODE_KEY = 'htracker_hours_mode';
 const RANGE_KEY = 'htracker_last_time_range';
 const DEFAULT_RANGE: TimeRange = { entrata: '08:00', uscita: '17:00', pausa: 60 };
-const PAUSE_OPTIONS = [0, 15, 30, 45, 60, 90, 120];
+const PAUSE_OPTIONS = [0, 15, 30, 45, 60, 90];
 const QUICK_HOURS = [8, 8.5, 9, 9.5, 10];
 
 function readStorage<T>(key: string, fallback: T): T {
@@ -158,7 +158,7 @@ export const HoursInput: React.FC<HoursInputProps> = ({ id, value, onChange }) =
         </>
       ) : (
         <div className="space-y-2">
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2">
             <div>
               <label htmlFor={id} className="block text-[11px] text-slate-500 mb-1">
                 Entrata
@@ -169,7 +169,7 @@ export const HoursInput: React.FC<HoursInputProps> = ({ id, value, onChange }) =
                 step={300}
                 value={range.entrata}
                 onChange={(e) => updateRange({ entrata: e.target.value })}
-                className={`${inputCls} px-2 [color-scheme:dark]`}
+                className={`${inputCls} [color-scheme:dark]`}
               />
             </div>
             <div>
@@ -179,22 +179,28 @@ export const HoursInput: React.FC<HoursInputProps> = ({ id, value, onChange }) =
                 step={300}
                 value={range.uscita}
                 onChange={(e) => updateRange({ uscita: e.target.value })}
-                className={`${inputCls} px-2 [color-scheme:dark]`}
+                className={`${inputCls} [color-scheme:dark]`}
               />
             </div>
-            <div>
-              <label className="block text-[11px] text-slate-500 mb-1">Pausa</label>
-              <select
-                value={range.pausa}
-                onChange={(e) => updateRange({ pausa: parseInt(e.target.value, 10) })}
-                className={`${inputCls} px-2`}
-              >
-                {PAUSE_OPTIONS.map((p) => (
-                  <option key={p} value={p}>
-                    {p === 0 ? 'Nessuna' : p < 60 ? `${p} min` : `${fmtH(p / 60)} h`}
-                  </option>
-                ))}
-              </select>
+          </div>
+          <div>
+            <div className="text-[11px] text-slate-500 mb-1">Pausa</div>
+            <div className="grid grid-cols-6 gap-1.5">
+              {PAUSE_OPTIONS.map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  aria-pressed={range.pausa === p}
+                  onClick={() => updateRange({ pausa: p })}
+                  className={`h-10 rounded-lg text-xs font-num font-semibold border transition-colors cursor-pointer ${
+                    range.pausa === p
+                      ? 'bg-blue-600 border-blue-500 text-white'
+                      : 'bg-surface-2 border-line text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {p === 0 ? 'No' : p < 60 ? `${p}'` : `${fmtH(p / 60)}h`}
+                </button>
+              ))}
             </div>
           </div>
           <div className="flex items-center justify-between rounded-xl bg-blue-500/10 border border-blue-500/20 px-3.5 py-2.5">

@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react';
 import type { Giorno, Pagamento, UserSettings } from '../types/htracker';
 import {
   calcExtra,
+  ricavoExtra,
   fmtEur,
   fmtHours,
   formatItalianDate,
@@ -33,7 +34,6 @@ export const AnnualView: React.FC<AnnualViewProps> = ({
   onOpenEditDay,
 }) => {
   const stats = useMemo(() => {
-    const tariffa = Number(settings.tariffa_straordinario ?? 12);
     const ggAnno = giorni.filter((g) => g.anno === annualYear);
 
     let totRicavi = 0;
@@ -45,8 +45,8 @@ export const AnnualView: React.FC<AnnualViewProps> = ({
       if (g.is_ferie) {
         totFerie++;
       } else {
-        const c = calcExtra(g.ore_totali, g.is_sabato, false, settings);
-        totRicavi += c.straordinarie * tariffa;
+        const c = calcExtra(g.ore_totali, g.is_sabato, false, settings, g.data);
+        totRicavi += ricavoExtra(c.straordinarie, settings, g.data);
         hExtra += c.straordinarie;
         if (g.is_trasferta) totTrasferta += getTrasfertaVal(g, settings);
       }

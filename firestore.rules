@@ -70,8 +70,12 @@ service cloud.firestore {
           'userId', 'nome_utente', 'full_nome', 'cognome_utente', 'email_report',
           'ore_ordinarie', 'ore_ordinarie_sabato', 'tariffa_straordinario',
           'trasferta_italia', 'trasferta_europa', 'trasferta_extra_ue',
-          'obiettivi', 'createdAt', 'updatedAt'
+          'obiettivi', 'createdAt', 'updatedAt',
+          'tariffe_storico', 'obiettivi_anni'
         ])
+        // Optional: rate history (list of periods) and per-year monthly goals (map year -> 12 numbers)
+        && (!('tariffe_storico' in data) || (data.tariffe_storico is list && data.tariffe_storico.size() <= 100))
+        && (!('obiettivi_anni' in data) || (data.obiettivi_anni is map && data.obiettivi_anni.size() <= 100))
         && data.userId is string && data.userId == request.auth.uid && data.userId == userId
         && data.userId.size() <= 128 && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
         && data.nome_utente is string && data.nome_utente.size() <= 80
@@ -151,11 +155,12 @@ service cloud.firestore {
           incoming().diff(existing()).affectedKeys().hasOnly([
             'nome_utente', 'full_nome', 'cognome_utente', 'email_report',
             'ore_ordinarie', 'ore_ordinarie_sabato', 'tariffa_straordinario',
-            'trasferta_italia', 'trasferta_europa', 'trasferta_extra_ue', 'updatedAt'
+            'trasferta_italia', 'trasferta_europa', 'trasferta_extra_ue',
+            'tariffe_storico', 'updatedAt'
           ]) ||
           // Action 2: Update monthly goals
           incoming().diff(existing()).affectedKeys().hasOnly([
-            'obiettivi', 'updatedAt'
+            'obiettivi', 'obiettivi_anni', 'updatedAt'
           ]) ||
           // Action 3: Full restore of settings & goals
           incoming().diff(existing()).affectedKeys().hasOnly([

@@ -59,6 +59,14 @@
           "type": "array",
           "description": "Array of 12 monthly earnings targets in EUR (Jan-Dec)."
         },
+        "obiettivi_anni": {
+          "type": "object",
+          "description": "Optional. Monthly targets per year: { \"2026\": [12 numbers] }. Years missing here fall back to obiettivi."
+        },
+        "tariffe_storico": {
+          "type": "array",
+          "description": "Optional. Rate history, oldest first: [{ dal: YYYY-MM-DD, ore_ordinarie, ore_ordinarie_sabato, tariffa_straordinario, trasferta_italia, trasferta_europa, trasferta_extra_ue }]. Each period applies from dal until the next one."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",

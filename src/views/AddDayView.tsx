@@ -13,6 +13,7 @@ import { HoursInput } from '../components/HoursInput';
 import type { Giorno, GiornoInput, TariffaTrasferta, UserSettings } from '../types/htracker';
 import {
   calcExtra,
+  getTrasfertaVal,
   computeMonth,
   fmtEur,
   fmtHours,
@@ -285,15 +286,14 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
     const oreNum = isFerie ? settings.ore_ordinarie || 8 : parseFloat(ore);
     if (!selectedDate || Number.isNaN(oreNum)) return null;
     const isSab = new Date(`${selectedDate}T12:00:00`).getDay() === 6;
-    const c = calcExtra(oreNum, isSab, isFerie, settings);
-    const extraPay = ricavoExtra(c.straordinarie, settings);
+    const c = calcExtra(oreNum, isSab, isFerie, settings, selectedDate);
+    const extraPay = ricavoExtra(c.straordinarie, settings, selectedDate);
     const trasfPay =
       !isFerie && isTrasferta
-        ? tariffa === 'europa'
-          ? settings.trasferta_europa
-          : tariffa === 'extra_ue'
-            ? settings.trasferta_extra_ue
-            : settings.trasferta_italia
+        ? getTrasfertaVal(
+            { is_trasferta: true, is_ferie: false, tariffa_trasferta: tariffa, data: selectedDate },
+            settings
+          )
         : 0;
     return {
       ord: c.ordinarie,
@@ -556,7 +556,7 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
                 if (rec) {
                   if (rec.is_ferie) dotColor = 'bg-cyan-400';
                   else {
-                    const c = calcExtra(rec.ore_totali, rec.is_sabato, false, settings);
+                    const c = calcExtra(rec.ore_totali, rec.is_sabato, false, settings, rec.data);
                     dotColor = c.straordinarie > 0 ? 'bg-amber-400' : 'bg-blue-500';
                   }
                 } else if (isHol) {

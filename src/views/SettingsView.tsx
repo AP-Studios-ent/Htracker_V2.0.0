@@ -8,7 +8,19 @@ import {
   Upload,
 } from 'lucide-react';
 import type { UserSettings } from '../types/htracker';
-import { APP_VERSION, getInitials } from '../utils/calculations';
+import { RATE_KEYS, type RateKey } from '../types/htracker';
+import type { RateChangeScope } from '../firebase/useHTrackerData';
+import { APP_VERSION, fmtEur, fmtHours, formatItalianDate, getInitials } from '../utils/calculations';
+import { RateScopeModal } from '../components/Modals';
+
+const RATE_LABELS: Record<RateKey, { label: string; fmt: (n: number) => string }> = {
+  ore_ordinarie: { label: 'Ore ordinarie / giorno', fmt: (n) => `${fmtHours(n)}h` },
+  ore_ordinarie_sabato: { label: 'Ore ordinarie sabato', fmt: (n) => `${fmtHours(n)}h` },
+  tariffa_straordinario: { label: 'Tariffa straordinario', fmt: (n) => `€ ${fmtEur(n)}` },
+  trasferta_italia: { label: 'Trasferta Italia', fmt: (n) => `€ ${fmtEur(n)}` },
+  trasferta_europa: { label: 'Trasferta Europa', fmt: (n) => `€ ${fmtEur(n)}` },
+  trasferta_extra_ue: { label: 'Trasferta Extra UE', fmt: (n) => `€ ${fmtEur(n)}` },
+};
 import { PWAInstallButton } from '../components/PWAInstallButton';
 import { InstallGuide } from '../components/InstallGuide';
 
@@ -17,7 +29,7 @@ interface SettingsViewProps {
   settings: UserSettings;
   giorniCount: number;
   pagamentiCount: number;
-  onSaveSettings: (next: UserSettings) => Promise<void>;
+  onSaveSettings: (next: UserSettings, scope?: RateChangeScope) => Promise<void>;
   onLogout: () => void;
   onOpenImport: () => void;
   onOpenExport: () => void;
@@ -35,19 +47,36 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 }) => {
   const [form, setForm] = useState<UserSettings>(settings);
   const [saving, setSaving] = useState(false);
+  const [scopeOpen, setScopeOpen] = useState(false);
 
   useEffect(() => {
     setForm(settings);
   }, [settings]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const rateChanges = RATE_KEYS.filter((k) => Number(form[k]) !== Number(settings[k])).map((k) => ({
+    label: RATE_LABELS[k].label,
+    from: RATE_LABELS[k].fmt(Number(settings[k])),
+    to: RATE_LABELS[k].fmt(Number(form[k])),
+  }));
+  const storico = settings.tariffe_storico ?? [];
+
+  const save = async (scope?: RateChangeScope) => {
     setSaving(true);
     try {
-      await onSaveSettings(form);
+      await onSaveSettings(form, scope);
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    // Changing a rate changes money already earned: ask whether it is retroactive and from when.
+    if (rateChanges.length > 0) {
+      setScopeOpen(true);
+      return;
+    }
+    await save();
   };
 
   return (
@@ -312,6 +341,25 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </div>
 
+        {storico.length > 1 && (
+          <div className="rounded-2xl bg-surface border border-line p-5">
+            <h2 className="text-xs font-semibold text-slate-400 mb-3">Storico tariffe</h2>
+            <ul className="divide-y divide-line text-sm">
+              {[...storico].reverse().map((p, i) => (
+                <li key={p.dal} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
+                  <span className="text-slate-200 font-medium">
+                    {i === 0 ? 'In vigore dal ' : 'Dal '}
+                    {p.dal <= '2000-01-01' ? 'inizio' : formatItalianDate(p.dal)}
+                  </span>
+                  <span className="font-num text-xs text-slate-400">
+                    {fmtHours(p.ore_ordinarie)}h · € {fmtEur(p.tariffa_straordinario)}/h extra · trasferta € {fmtEur(p.trasferta_italia)} / {fmtEur(p.trasferta_europa)} / {fmtEur(p.trasferta_extra_ue)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         <button
           type="submit"
           disabled={saving}
@@ -321,6 +369,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <span>{saving ? 'Salvataggio…' : 'Salva Impostazioni'}</span>
         </button>
       </form>
+
+      <RateScopeModal
+        open={scopeOpen}
+        changes={rateChanges}
+        onCancel={() => setScopeOpen(false)}
+        onConfirm={(scope) => {
+          setScopeOpen(false);
+          void save(scope);
+        }}
+      />
 
       <div className="pt-2 pb-4 text-center text-xs text-slate-500">
         hTracker {APP_VERSION} · AP Studios

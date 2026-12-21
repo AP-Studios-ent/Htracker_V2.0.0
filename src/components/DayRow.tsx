@@ -10,7 +10,7 @@ interface DayRowProps {
 }
 
 export const DayRow: React.FC<DayRowProps> = ({ giorno, settings, onClick }) => {
-  const c = calcExtra(giorno.ore_totali, giorno.is_sabato, giorno.is_ferie, settings);
+  const c = calcExtra(giorno.ore_totali, giorno.is_sabato, giorno.is_ferie, settings, giorno.data);
   const dt = new Date(`${giorno.data}T12:00:00`);
   const dateStr = dt.toLocaleDateString('it-IT', {
     weekday: 'short',
@@ -69,7 +69,7 @@ export const DayRow: React.FC<DayRowProps> = ({ giorno, settings, onClick }) => 
 
       <div className="text-right shrink-0">
         <div className="font-num text-sm font-bold text-white">
-          {giorno.is_ferie ? `${fmtHours(settings.ore_ordinarie)}h` : `${fmtHours(giorno.ore_totali)}h`}
+          {giorno.is_ferie ? `${fmtHours(c.ordinarie)}h` : `${fmtHours(giorno.ore_totali)}h`}
         </div>
         {!giorno.is_ferie && c.straordinarie > 0 && (
           <div className="font-num text-[11px] font-semibold text-amber-400 mt-0.5">

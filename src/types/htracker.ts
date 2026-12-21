@@ -13,7 +13,24 @@ export interface UserSettings {
   trasferta_italia: number;
   trasferta_europa: number;
   trasferta_extra_ue: number;
+  /** Rate history, oldest first. Empty = the rates above apply to every date. */
+  tariffe_storico?: RatePeriod[];
 }
+
+/** Rate fields that can change over time (kept in the rate history). */
+export const RATE_KEYS = [
+  'ore_ordinarie',
+  'ore_ordinarie_sabato',
+  'tariffa_straordinario',
+  'trasferta_italia',
+  'trasferta_europa',
+  'trasferta_extra_ue',
+] as const;
+
+export type RateKey = (typeof RATE_KEYS)[number];
+
+/** Rates valid from `dal` (YYYY-MM-DD) until the next period starts. */
+export type RatePeriod = { dal: string } & Pick<UserSettings, RateKey>;
 
 export interface UserProfileDoc extends UserSettings {
   userId: string;

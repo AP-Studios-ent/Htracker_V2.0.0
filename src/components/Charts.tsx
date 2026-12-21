@@ -93,7 +93,7 @@ export const RecentDaysChart: React.FC<RecentDaysChartProps> = ({ giorniByDate, 
           totals.push(settings.ore_ordinarie);
           isFerieArr.push(true);
         } else {
-          const c = calcExtra(g.ore_totali, g.is_sabato, false, settings);
+          const c = calcExtra(g.ore_totali, g.is_sabato, false, settings, g.data);
           datOrd.push(c.ordinarie);
           datExtra.push(c.straordinarie);
           totals.push(g.ore_totali);
@@ -191,7 +191,7 @@ export const RecentDaysChart: React.FC<RecentDaysChartProps> = ({ giorniByDate, 
               const g = giorniByDate.get(dates[idx]);
               if (!g || g.is_ferie) return '';
               const extra = datExtra[idx];
-              const pay = ricavoExtra(extra, settings) + getTrasfertaVal(g, settings);
+              const pay = ricavoExtra(extra, settings, g.data) + getTrasfertaVal(g, settings);
               return pay > 0 ? `Guadagno extra: € ${fmtEur(pay)}` : '';
             },
           },
@@ -310,7 +310,7 @@ export const MonthlyBarChart: React.FC<MonthlyBarChartProps> = ({
       const g = map.get(iso);
       const isFerie = Boolean(g?.is_ferie);
       const c = g
-        ? calcExtra(g.ore_totali, g.is_sabato, g.is_ferie, settings)
+        ? calcExtra(g.ore_totali, g.is_sabato, g.is_ferie, settings, g.data)
         : { ordinarie: 0, straordinarie: 0 };
       labels.push(String(d));
       datOrd.push(c.ordinarie);
@@ -376,7 +376,7 @@ export const MonthlyBarChart: React.FC<MonthlyBarChartProps> = ({
               if (g.is_ferie) return 'Giorno di ferie';
               const extra = datExtra[idx];
               const trasf = getTrasfertaVal(g, settings);
-              const totPay = ricavoExtra(extra, settings) + trasf;
+              const totPay = ricavoExtra(extra, settings, g.data) + trasf;
               const totH = fmtHours(g.ore_totali);
               return totPay > 0
                 ? `Totale: ${totH}h · +€ ${fmtEur(totPay)}`
@@ -579,14 +579,12 @@ export const AnnualEarningsChart: React.FC<AnnualEarningsChartProps> = ({
   const { data, options, plugins, avgActive } = useMemo(() => {
     const monthlyExtra = new Array<number>(12).fill(0);
     const monthlyTrasf = new Array<number>(12).fill(0);
-    const tariffa = Number(settings.tariffa_straordinario ?? 12);
-
     yearGiorni.forEach((g) => {
       const mIdx = g.mese - 1;
       if (mIdx >= 0 && mIdx < 12 && !g.is_ferie) {
-        const c = calcExtra(g.ore_totali, g.is_sabato, false, settings);
+        const c = calcExtra(g.ore_totali, g.is_sabato, false, settings, g.data);
         const trasf = getTrasfertaVal(g, settings);
-        monthlyExtra[mIdx] += c.straordinarie * tariffa;
+        monthlyExtra[mIdx] += ricavoExtra(c.straordinarie, settings, g.data);
         monthlyTrasf[mIdx] += trasf;
       }
     });

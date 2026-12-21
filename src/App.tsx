@@ -9,7 +9,7 @@ import {
   Upload,
   WifiOff,
 } from 'lucide-react';
-import { useHTrackerData } from './firebase/useHTrackerData';
+import { useHTrackerData, type RateChangeScope } from './firebase/useHTrackerData';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import type {
   AppTab,
@@ -75,6 +75,7 @@ export default function App() {
     authError,
     settings,
     obiettivi,
+    getObiettiviAnno,
     giorni,
     giorniByDate,
     pagamenti,
@@ -360,9 +361,9 @@ export default function App() {
   );
 
   const handleSaveSettings = useCallback(
-    async (next: UserSettings) => {
+    async (next: UserSettings, scope?: RateChangeScope) => {
       try {
-        await saveSettings(next);
+        await saveSettings(next, scope);
         showToast('Impostazioni salvate nel profilo');
       } catch {
         showToast('Errore durante il salvataggio delle impostazioni', true);
@@ -374,12 +375,12 @@ export default function App() {
   const handleSaveGoal = useCallback(
     async (month1Based: number, val: number) => {
       try {
-        await saveObiettivoMese(month1Based, val);
+        await saveObiettivoMese(curYear, month1Based, val);
       } catch {
         showToast('Errore nel salvataggio obiettivo mensile', true);
       }
     },
-    [saveObiettivoMese, showToast]
+    [saveObiettivoMese, curYear, showToast]
   );
 
   const handleImportData = useCallback(
@@ -653,7 +654,7 @@ export default function App() {
               giorni={giorni}
               giorniByDate={giorniByDate}
               settings={settings}
-              obiettivi={obiettivi}
+              obiettivi={getObiettiviAnno(curYear)}
               curYear={curYear}
               curMonth={curMonth}
               onChangeMonth={handleChangeMonth}

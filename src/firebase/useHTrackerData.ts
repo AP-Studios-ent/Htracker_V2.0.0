@@ -24,10 +24,40 @@ import type {
   GiornoInput,
   Pagamento,
   PagamentoInput,
+  RatePeriod,
   TariffaTrasferta,
   UserSettings,
 } from '../types/htracker';
+import { RATE_KEYS } from '../types/htracker';
 import { DEFAULT_OBIETTIVI, DEFAULT_SETTINGS } from '../utils/calculations';
+
+/** How a rate change applies: to every date, or only from a given day on. */
+export type RateChangeScope = { mode: 'retroattivo' } | { mode: 'dal'; dal: string };
+
+const ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function parseStorico(raw: unknown): RatePeriod[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((p) => p && typeof p === 'object' && ISO_RE.test(String((p as RatePeriod).dal)))
+    .map((p) => {
+      const out = { dal: String((p as RatePeriod).dal) } as RatePeriod;
+      for (const k of RATE_KEYS) out[k] = Number((p as RatePeriod)[k]) || 0;
+      return out;
+    })
+    .sort((a, b) => a.dal.localeCompare(b.dal));
+}
+
+function parseObiettiviAnni(raw: unknown): Record<string, number[]> {
+  const out: Record<string, number[]> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [year, list] of Object.entries(raw as Record<string, unknown>)) {
+    if (/^\d{4}$/.test(year) && Array.isArray(list) && list.length === 12) {
+      out[year] = list.map((v) => Number(v) || 0);
+    }
+  }
+  return out;
+}
 
 function clampNumber(val: number, min: number, max: number, fallback: number): number {
   const n = Number(val);
@@ -88,6 +118,7 @@ export function useHTrackerData() {
 
   const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
   const [obiettivi, setObiettivi] = useState<number[]>(DEFAULT_OBIETTIVI);
+  const [obiettiviAnni, setObiettiviAnni] = useState<Record<string, number[]>>({});
   const [giorni, setGiorni] = useState<Giorno[]>([]);
   const [pagamenti, setPagamenti] = useState<Pagamento[]>([]);
 
@@ -118,6 +149,7 @@ export function useHTrackerData() {
         setPagamenti([]);
         setSettings(DEFAULT_SETTINGS);
         setObiettivi(DEFAULT_OBIETTIVI);
+        setObiettiviAnni({});
         return;
       }
 
@@ -197,10 +229,12 @@ export function useHTrackerData() {
             trasferta_extra_ue: Number(
               d.trasferta_extra_ue ?? DEFAULT_SETTINGS.trasferta_extra_ue
             ),
+            tariffe_storico: parseStorico(d.tariffe_storico),
           });
           if (Array.isArray(d.obiettivi) && d.obiettivi.length === 12) {
             setObiettivi(d.obiettivi.map((v: unknown) => Number(v) || 0));
           }
+          setObiettiviAnni(parseObiettiviAnni(d.obiettivi_anni));
         }
         loadedProfile = true;
         checkAllLoaded();
@@ -503,49 +537,82 @@ export function useHTrackerData() {
   );
 
   const saveSettings = useCallback(
-    async (next: UserSettings) => {
+    async (next: UserSettings, scope?: RateChangeScope) => {
       if (!user) throw new Error('Utente non autenticato');
       const uid = user.uid;
       const path = `users/${uid}`;
+      const rates = {
+        ore_ordinarie: clampNumber(next.ore_ordinarie, 0, 24, 8),
+        ore_ordinarie_sabato: clampNumber(next.ore_ordinarie_sabato, 0, 24, 0),
+        tariffa_straordinario: clampNumber(next.tariffa_straordinario, 0, 10000, 12),
+        trasferta_italia: clampNumber(next.trasferta_italia, 0, 10000, 15),
+        trasferta_europa: clampNumber(next.trasferta_europa, 0, 10000, 25),
+        trasferta_extra_ue: clampNumber(next.trasferta_extra_ue, 0, 10000, 35),
+      };
+      const ratesChanged = RATE_KEYS.some((k) => rates[k] !== Number(settings[k]));
+
+      // Rate history: a change "from a date" keeps the old rates for earlier days,
+      // a retroactive change wipes the history so the new rates apply to every day.
+      let storico: RatePeriod[] | undefined;
+      if (ratesChanged && scope?.mode === 'dal' && ISO_RE.test(scope.dal)) {
+        const prev = settings.tariffe_storico?.length
+          ? settings.tariffe_storico
+          : [
+              {
+                dal: '2000-01-01',
+                ...(Object.fromEntries(RATE_KEYS.map((k) => [k, Number(settings[k])])) as Omit<
+                  RatePeriod,
+                  'dal'
+                >),
+              },
+            ];
+        storico = [...prev.filter((p) => p.dal < scope.dal), { dal: scope.dal, ...rates }].slice(-100);
+      } else if (ratesChanged && scope?.mode === 'retroattivo') {
+        storico = [];
+      }
+
       try {
         await updateDoc(doc(db, 'users', uid), {
           nome_utente: String(next.nome_utente || 'Utente').trim().slice(0, 80),
           full_nome: String(next.full_nome || '').trim().slice(0, 80),
           cognome_utente: String(next.cognome_utente || '').trim().slice(0, 80),
           email_report: String(next.email_report || '').trim().slice(0, 160),
-          ore_ordinarie: clampNumber(next.ore_ordinarie, 0, 24, 8),
-          ore_ordinarie_sabato: clampNumber(next.ore_ordinarie_sabato, 0, 24, 0),
-          tariffa_straordinario: clampNumber(next.tariffa_straordinario, 0, 10000, 12),
-          trasferta_italia: clampNumber(next.trasferta_italia, 0, 10000, 15),
-          trasferta_europa: clampNumber(next.trasferta_europa, 0, 10000, 25),
-          trasferta_extra_ue: clampNumber(next.trasferta_extra_ue, 0, 10000, 35),
+          ...rates,
+          ...(storico ? { tariffe_storico: storico } : {}),
           updatedAt: serverTimestamp(),
         });
       } catch (err) {
         handleFirestoreError(err, OperationType.UPDATE, path);
       }
     },
-    [user]
+    [user, settings]
+  );
+
+  const getObiettiviAnno = useCallback(
+    (year: number): number[] => obiettiviAnni[String(year)] ?? obiettivi,
+    [obiettiviAnni, obiettivi]
   );
 
   const saveObiettivoMese = useCallback(
-    async (monthIndex1Based: number, val: number) => {
+    async (year: number, monthIndex1Based: number, val: number) => {
       if (!user) throw new Error('Utente non autenticato');
       const uid = user.uid;
       const path = `users/${uid}`;
-      const next = [...obiettivi];
+      // Goals are stored per year; a year never edited falls back to the legacy shared list.
+      const next = [...getObiettiviAnno(year)];
       next[monthIndex1Based - 1] = clampNumber(val, 0, 100000, 0);
-      setObiettivi(next);
+      const nextAnni = { ...obiettiviAnni, [String(year)]: next };
+      setObiettiviAnni(nextAnni);
       try {
         await updateDoc(doc(db, 'users', uid), {
-          obiettivi: next,
+          obiettivi_anni: nextAnni,
           updatedAt: serverTimestamp(),
         });
       } catch (err) {
         handleFirestoreError(err, OperationType.UPDATE, path);
       }
     },
-    [user, obiettivi]
+    [user, obiettiviAnni, getObiettiviAnno]
   );
 
   const restoreSettingsAndGoals = useCallback(
@@ -593,6 +660,7 @@ export function useHTrackerData() {
     authError,
     settings,
     obiettivi,
+    getObiettiviAnno,
     giorni,
     giorniByDate,
     pagamenti,

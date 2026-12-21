@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { HoursInput } from './HoursInput';
+import type { RateChangeScope } from '../firebase/useHTrackerData';
 import type {
   Giorno,
   GiornoInput,
@@ -23,6 +24,7 @@ import type {
 } from '../types/htracker';
 import {
   calcExtra,
+  getTrasfertaVal,
   fmtEur,
   fmtHours,
   formatItalianDate,
@@ -187,16 +189,15 @@ export const EditDayModal: React.FC<EditDayModalProps> = ({
 
   const parsedOre = parseFloat(ore) || 0;
   const isSabato = data ? new Date(`${data}T12:00:00`).getDay() === 6 : false;
-  const calc = calcExtra(isFerie ? settings.ore_ordinarie : parsedOre, isSabato, isFerie, settings);
+  const calc = calcExtra(isFerie ? settings.ore_ordinarie : parsedOre, isSabato, isFerie, settings, data);
   const trasfPay =
     !isFerie && isTrasferta
-      ? tariffa === 'europa'
-        ? settings.trasferta_europa
-        : tariffa === 'extra_ue'
-          ? settings.trasferta_extra_ue
-          : settings.trasferta_italia
+      ? getTrasfertaVal(
+          { is_trasferta: true, is_ferie: false, tariffa_trasferta: tariffa, data },
+          settings
+        )
       : 0;
-  const estPay = ricavoExtra(calc.straordinarie, settings) + trasfPay;
+  const estPay = ricavoExtra(calc.straordinarie, settings, data) + trasfPay;
 
   const handleSave = async () => {
     if (!data) return;
@@ -920,3 +921,120 @@ export const ImportModal: React.FC<ImportModalProps> = ({
   );
 };
 
+
+// ─── Rate change scope: retroactive or from a date ───
+interface RateScopeModalProps {
+  open: boolean;
+  changes: { label: string; from: string; to: string }[];
+  onCancel: () => void;
+  onConfirm: (scope: RateChangeScope) => void;
+}
+
+export const RateScopeModal: React.FC<RateScopeModalProps> = ({
+  open,
+  changes,
+  onCancel,
+  onConfirm,
+}) => {
+  const [mode, setMode] = useState<'dal' | 'retroattivo'>('dal');
+  const [dal, setDal] = useState(() => getTodayISO().slice(0, 8) + '01');
+
+  useEffect(() => {
+    if (open) {
+      setMode('dal');
+      setDal(getTodayISO().slice(0, 8) + '01');
+    }
+  }, [open]);
+
+  const options = [
+    {
+      id: 'dal' as const,
+      title: 'Da una data in poi',
+      desc: 'I giorni precedenti restano calcolati con le tariffe vecchie.',
+    },
+    {
+      id: 'retroattivo' as const,
+      title: 'Retroattivo su tutto lo storico',
+      desc: 'Ricalcola anche tutti i mesi passati con le nuove tariffe.',
+    },
+  ];
+
+  return (
+    <ModalShell open={open} onClose={onCancel} title="Applica le nuove tariffe">
+      <div className="space-y-4">
+        <ul className="rounded-xl bg-app border border-line divide-y divide-line text-sm">
+          {changes.map((c) => (
+            <li key={c.label} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+              <span className="text-slate-300">{c.label}</span>
+              <span className="font-num text-slate-400">
+                {c.from} <span className="text-slate-600">→</span>{' '}
+                <strong className="text-white">{c.to}</strong>
+              </span>
+            </li>
+          ))}
+        </ul>
+
+        <div role="radiogroup" aria-label="Da quando applicare" className="space-y-2">
+          {options.map((o) => {
+            const active = mode === o.id;
+            return (
+              <button
+                key={o.id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => setMode(o.id)}
+                className={`w-full text-left rounded-xl border px-4 py-3 transition-colors cursor-pointer ${
+                  active ? 'border-blue-500 bg-blue-500/10' : 'border-line bg-app hover:border-line-strong'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className={`h-4 w-4 rounded-full border-2 shrink-0 ${
+                      active ? 'border-blue-500 bg-blue-500 shadow-[inset_0_0_0_2px_var(--color-app)]' : 'border-slate-500'
+                    }`}
+                  />
+                  <span className="text-sm font-semibold text-white">{o.title}</span>
+                </div>
+                <p className="text-xs text-slate-400 mt-1 ml-6.5">{o.desc}</p>
+              </button>
+            );
+          })}
+        </div>
+
+        {mode === 'dal' && (
+          <div>
+            <label htmlFor="rate-from-date" className="block text-xs font-medium text-slate-400 mb-1.5">
+              Valide dal
+            </label>
+            <input
+              id="rate-from-date"
+              type="date"
+              value={dal}
+              onChange={(e) => setDal(e.target.value)}
+              className="w-full h-12 rounded-xl bg-app border border-line px-3.5 text-sm text-white focus:border-blue-500 focus:outline-none"
+            />
+          </div>
+        )}
+
+        <div className="flex gap-3 pt-1">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="flex-1 h-12 rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-sm font-semibold text-slate-200 transition-colors cursor-pointer"
+          >
+            Annulla
+          </button>
+          <button
+            type="button"
+            disabled={mode === 'dal' && dal.length !== 10}
+            onClick={() => onConfirm(mode === 'dal' ? { mode: 'dal', dal } : { mode: 'retroattivo' })}
+            className="flex-1 h-12 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-semibold text-white transition-colors cursor-pointer disabled:opacity-50"
+          >
+            Salva
+          </button>
+        </div>
+      </div>
+    </ModalShell>
+  );
+};

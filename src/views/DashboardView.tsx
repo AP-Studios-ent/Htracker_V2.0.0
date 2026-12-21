@@ -20,6 +20,7 @@ import {
   getMonday,
   getMoodMessage,
   getTrasfertaVal,
+  ricavoExtra,
   getTodayISO,
   isFestivo,
   MONTHS_IT,
@@ -126,7 +127,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const todayIsSunday = todayDate.getDay() === 0;
   const todayRecord = giorniByDate.get(todayIso) ?? null;
   const todayExtra = todayRecord
-    ? calcExtra(todayRecord.ore_totali, todayRecord.is_sabato, todayRecord.is_ferie, settings)
+    ? calcExtra(todayRecord.ore_totali, todayRecord.is_sabato, todayRecord.is_ferie, settings, todayRecord.data)
         .straordinarie
     : 0;
 
@@ -215,10 +216,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     for (const d of weekDays) {
       const rec = giorniByDate.get(toLocalISO(d));
       if (!rec || rec.is_ferie) continue;
-      const c = calcExtra(rec.ore_totali, rec.is_sabato, false, settings);
+      const c = calcExtra(rec.ore_totali, rec.is_sabato, false, settings, rec.data);
       ore += rec.ore_totali;
       extra += c.straordinarie;
-      euro += c.straordinarie * Number(settings.tariffa_straordinario || 0);
+      euro += ricavoExtra(c.straordinarie, settings, rec.data);
       if (rec.is_trasferta) euro += getTrasfertaVal(rec, settings);
     }
     return { ore, extra, euro };
@@ -651,17 +652,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 const rec = giorniByDate.get(iso);
 
                 let dotClass = 'bg-white/10';
-                if (isHol) dotClass = 'bg-purple-500';
-                else if (isSun) dotClass = 'bg-emerald-500';
-                else if (rec) {
+                if (rec) {
                   if (rec.is_ferie) dotClass = 'bg-cyan-400';
                   else {
-                    const c = calcExtra(rec.ore_totali, rec.is_sabato, false, settings);
+                    const c = calcExtra(rec.ore_totali, rec.is_sabato, false, settings, rec.data);
                     dotClass = c.straordinarie > 0 ? 'bg-amber-400' : 'bg-blue-500';
                   }
-                }
+                } else if (isHol) dotClass = 'bg-purple-500';
+                else if (isSun) dotClass = 'bg-emerald-500';
 
-                const clickable = !isFuture && !isHol;
+                // Sundays and holidays can be logged too: those hours count as overtime
+                const clickable = !isFuture;
 
                 return (
                   <button

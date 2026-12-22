@@ -21,4 +21,4 @@
 9. **Oversized Note (DoW Attack)**: User A creates a workday with a 2,000-character `note` (> 500 max).
 10. **Forged Timestamp**: User A creates a workday with client-forged `createdAt` timestamp instead of `request.time`.
 11. **Identity Hijack on Update**: User A updates `/users/userA/giorni/2026-05-01` changing `userId` to `"userB"` or changing `createdAt`.
-12. **Negative/Zero Payment & Immutable Payment Tampering**: User A creates a payment with `importo: -50`, or attempts `update` on an existing payment document.
+12. **Negative/Zero Payment & Payment Tampering**: User A creates or updates a payment with `importo: -50`, or attempts an `update` that changes anything other than `data`, `importo` and `note` (e.g. `userId` or `createdAt`).

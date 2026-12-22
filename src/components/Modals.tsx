@@ -344,14 +344,21 @@ export const EditDayModal: React.FC<EditDayModalProps> = ({
   );
 };
 
-// ─── Add Payment Modal ───
-interface AddPaymentModalProps {
+// ─── Payment Modal (new payment, or edit when `pagamento` is given) ───
+interface PaymentModalProps {
   open: boolean;
+  pagamento?: Pagamento | null;
   onClose: () => void;
-  onAdd: (p: PagamentoInput) => Promise<void>;
+  onSubmit: (p: PagamentoInput) => Promise<void>;
 }
 
-export const AddPaymentModal: React.FC<AddPaymentModalProps> = ({ open, onClose, onAdd }) => {
+export const PaymentModal: React.FC<PaymentModalProps> = ({
+  open,
+  pagamento = null,
+  onClose,
+  onSubmit,
+}) => {
+  const isEdit = Boolean(pagamento);
   const [data, setData] = useState(getTodayISO());
   const [importo, setImporto] = useState('');
   const [note, setNote] = useState('');
@@ -359,11 +366,11 @@ export const AddPaymentModal: React.FC<AddPaymentModalProps> = ({ open, onClose,
 
   useEffect(() => {
     if (open) {
-      setData(getTodayISO());
-      setImporto('');
-      setNote('');
+      setData(pagamento ? pagamento.data.slice(0, 10) : getTodayISO());
+      setImporto(pagamento ? String(pagamento.importo) : '');
+      setNote(pagamento ? pagamento.note : '');
     }
-  }, [open]);
+  }, [open, pagamento]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -371,15 +378,17 @@ export const AddPaymentModal: React.FC<AddPaymentModalProps> = ({ open, onClose,
     if (!data || Number.isNaN(val) || val <= 0) return;
     setSaving(true);
     try {
-      await onAdd({ data, importo: val, note });
+      await onSubmit({ data, importo: val, note });
       onClose();
+    } catch {
+      // The caller already showed the error: keep the form open with what was typed
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <ModalShell open={open} onClose={onClose} title="Registra Pagamento">
+    <ModalShell open={open} onClose={onClose} title={isEdit ? 'Modifica Pagamento' : 'Registra Pagamento'}>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label className="block text-xs font-medium text-slate-400 mb-1.5">Data Pagamento</label>
@@ -408,6 +417,7 @@ export const AddPaymentModal: React.FC<AddPaymentModalProps> = ({ open, onClose,
           <label className="block text-xs font-medium text-slate-400 mb-1.5">Note</label>
           <input
             type="text"
+            maxLength={300}
             placeholder="Es. bonifico luglio"
             value={note}
             onChange={(e) => setNote(e.target.value)}
@@ -420,7 +430,13 @@ export const AddPaymentModal: React.FC<AddPaymentModalProps> = ({ open, onClose,
             disabled={saving}
             className="flex-1 min-h-[46px] rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition-colors cursor-pointer disabled:opacity-60"
           >
-            {saving ? 'Registrazione…' : 'Aggiungi Pagamento'}
+            {isEdit
+              ? saving
+                ? 'Salvataggio…'
+                : 'Salva Modifiche'
+              : saving
+                ? 'Registrazione…'
+                : 'Aggiungi Pagamento'}
           </button>
           <button
             type="button"

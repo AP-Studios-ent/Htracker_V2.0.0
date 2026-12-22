@@ -27,7 +27,7 @@ import { LoadErrorScreen } from './components/LoadErrorScreen';
 import { LoginScreen } from './components/LoginScreen';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import {
-  AddPaymentModal,
+  PaymentModal,
   ConfirmModal,
   EditDayModal,
   ExportModal,
@@ -90,6 +90,7 @@ export default function App() {
     deleteGiorno,
     addPagamento,
     addPagamentiBatch,
+    updatePagamento,
     deletePagamento,
     saveSettings,
     saveObiettivoMese,
@@ -108,6 +109,7 @@ export default function App() {
   // Modals
   const [editingDay, setEditingDay] = useState<Giorno | null>(null);
   const [payModalOpen, setPayModalOpen] = useState(false);
+  const [editingPayment, setEditingPayment] = useState<Pagamento | null>(null);
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [importWelcomeMode, setImportWelcomeMode] = useState(false);
@@ -341,6 +343,26 @@ export default function App() {
       }
     },
     [addPagamento, triggerConfetti, showToast]
+  );
+
+  const handleSaveEditedPayment = useCallback(
+    async (p: PagamentoInput) => {
+      if (!editingPayment) return;
+      try {
+        await updatePagamento(editingPayment.id, p);
+        // The annual list only shows one year: say where the payment went if the year changed
+        const newYear = p.data.slice(0, 4);
+        showToast(
+          newYear === editingPayment.data.slice(0, 4)
+            ? 'Pagamento aggiornato'
+            : `Pagamento aggiornato e spostato nel ${newYear}`
+        );
+      } catch {
+        showToast('Impossibile modificare il pagamento', true);
+        throw new Error('pay-update-failed');
+      }
+    },
+    [editingPayment, updatePagamento, showToast]
   );
 
   const handleAskDeletePayment = useCallback(
@@ -729,6 +751,7 @@ export default function App() {
               annualYear={annualYear}
               onChangeYear={(delta) => setAnnualYear((y) => y + delta)}
               onOpenPayModal={() => setPayModalOpen(true)}
+              onOpenEditPayment={setEditingPayment}
               onAskDeletePayment={handleAskDeletePayment}
               onOpenEditDay={setEditingDay}
             />
@@ -787,10 +810,17 @@ export default function App() {
         onDelete={handleAskDeleteDay}
       />
 
-      <AddPaymentModal
+      <PaymentModal
         open={payModalOpen}
         onClose={() => setPayModalOpen(false)}
-        onAdd={handleAddPayment}
+        onSubmit={handleAddPayment}
+      />
+
+      <PaymentModal
+        open={Boolean(editingPayment)}
+        pagamento={editingPayment}
+        onClose={() => setEditingPayment(null)}
+        onSubmit={handleSaveEditedPayment}
       />
 
       <ExportModal

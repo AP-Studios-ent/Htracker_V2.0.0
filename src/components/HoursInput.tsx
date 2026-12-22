@@ -159,7 +159,7 @@ export const HoursInput: React.FC<HoursInputProps> = ({ id, value, onChange }) =
       ) : (
         <div className="space-y-2">
           <div className="grid grid-cols-2 gap-2">
-            <div>
+            <div className="min-w-0">
               <label htmlFor={id} className="block text-[11px] text-slate-500 mb-1">
                 Entrata
               </label>
@@ -172,7 +172,7 @@ export const HoursInput: React.FC<HoursInputProps> = ({ id, value, onChange }) =
                 className={`${inputCls} [color-scheme:dark]`}
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <label className="block text-[11px] text-slate-500 mb-1">Uscita</label>
               <input
                 type="time"

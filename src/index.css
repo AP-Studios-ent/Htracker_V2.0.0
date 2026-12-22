@@ -71,9 +71,33 @@
     outline-offset: 2px;
   }
 
-  /* Custom dark color scheme for native date inputs */
-  input[type='date'] {
+  /*
+   * Native date/time inputs. iOS Safari gives them an intrinsic minimum width and
+   * centres the value, so with width:100% they spill out of their card. Reset the
+   * native look, let them shrink, and align the value like any other field.
+   */
+  input[type='date'],
+  input[type='time'] {
     color-scheme: dark;
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+  }
+  input[type='date']::-webkit-date-and-time-value,
+  input[type='time']::-webkit-date-and-time-value {
+    text-align: left;
+    min-height: 1.5em;
+  }
+
+  /* 16px text stops iOS from zooming into a field on focus */
+  @media (max-width: 640px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px;
+    }
   }
 }
 

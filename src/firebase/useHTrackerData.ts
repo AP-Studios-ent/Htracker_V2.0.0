@@ -522,6 +522,24 @@ export function useHTrackerData() {
     [user]
   );
 
+  const updatePagamento = useCallback(
+    async (id: string, input: PagamentoInput) => {
+      if (!user) throw new Error('Utente non autenticato');
+      const uid = user.uid;
+      const path = `users/${uid}/pagamenti/${id}`;
+      try {
+        await updateDoc(doc(db, 'users', uid, 'pagamenti', id), {
+          data: input.data.slice(0, 10),
+          importo: clampNumber(input.importo, 0.01, 1000000, 0.01),
+          note: String(input.note || '').trim().slice(0, 300),
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, path);
+      }
+    },
+    [user]
+  );
+
   const deletePagamento = useCallback(
     async (id: string) => {
       if (!user) throw new Error('Utente non autenticato');
@@ -671,6 +689,7 @@ export function useHTrackerData() {
     deleteGiorno,
     addPagamento,
     addPagamentiBatch,
+    updatePagamento,
     deletePagamento,
     saveSettings,
     saveObiettivoMese,

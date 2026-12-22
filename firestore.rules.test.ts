@@ -98,7 +98,7 @@ export const DIRTY_DOZEN_CASES: DirtyDozenCase[] = [
   },
   {
     id: 12,
-    name: 'Negative payment or immutable payment update',
+    name: 'Negative payment amount on update',
     collectionPath: '/users/userA/pagamenti/pay_1',
     operation: 'update',
     expected: 'PERMISSION_DENIED',

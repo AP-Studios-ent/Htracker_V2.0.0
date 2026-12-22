@@ -273,6 +273,16 @@ export function fmtEur(n: number): string {
   return EUR_FORMAT.format(Number(n || 0));
 }
 
+const EUR_SHORT_FORMAT = new Intl.NumberFormat('it-IT', {
+  maximumFractionDigits: 0,
+  useGrouping: 'always' as unknown as boolean,
+});
+
+/** Whole euros, for chart scales and labels. */
+export function fmtEurShort(n: number): string {
+  return EUR_SHORT_FORMAT.format(Number(n || 0));
+}
+
 export function fmtHours(n: number): string {
   return Number(n || 0).toLocaleString('it-IT', {
     minimumFractionDigits: 1,

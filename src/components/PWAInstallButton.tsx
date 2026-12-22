@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Download, Smartphone, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { InstallGuide } from './InstallGuide';
@@ -59,13 +60,14 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
           <span>{isIOS ? 'Aggiungi a Home' : 'Guida Installazione'}</span>
         </button>
 
-        {showGuide && (
+        {/* Portal: inside the header it would stack below the bottom navigation */}
+        {showGuide && createPortal(
           <div
-            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-md p-4"
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-md p-overlay"
             onClick={() => setShowGuide(false)}
           >
             <div
-              className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-3xl bg-surface border border-line p-6 shadow-2xl"
+              className="w-full max-w-md max-h-full overflow-y-auto rounded-3xl bg-surface border border-line p-6 shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between mb-4">
@@ -90,7 +92,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
                 Ho capito
               </button>
             </div>
-          </div>
+          </div>,
+          document.body
         )}
       </>
     );

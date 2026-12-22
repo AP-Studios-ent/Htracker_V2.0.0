@@ -184,10 +184,10 @@ export const DayEditor: React.FC<DayEditorProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={existing ? 'Modifica giornata' : 'Registra giornata'}
-      className="fixed inset-0 z-50 flex flex-col bg-app"
+      className="fixed inset-0 z-50 flex flex-col bg-app px-safe"
     >
       {/* Header */}
-      <header className="shrink-0 pt-safe border-b border-line bg-app/95 backdrop-blur-xl">
+      <header className="app-bar shrink-0 pt-safe border-b border-line bg-app">
         <div className="mx-auto w-full max-w-xl h-14 px-2 flex items-center gap-1">
           <button
             type="button"
@@ -322,7 +322,7 @@ export const DayEditor: React.FC<DayEditorProps> = ({
       </div>
 
       {/* Footer */}
-      <footer className="shrink-0 border-t border-line bg-app/95 backdrop-blur-xl pb-safe">
+      <footer className="app-bar shrink-0 border-t border-line bg-app pb-safe">
         <div className="mx-auto w-full max-w-xl px-4 py-3 flex gap-3">
           <button
             type="button"

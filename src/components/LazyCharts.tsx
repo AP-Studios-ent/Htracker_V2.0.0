@@ -4,6 +4,9 @@ import React, { lazy, Suspense } from 'react';
 const load = () => import('./Charts');
 
 const MonthlyBarChartLazy = lazy(() => load().then((m) => ({ default: m.MonthlyBarChart })));
+const MonthlyEarningsChartLazy = lazy(() =>
+  load().then((m) => ({ default: m.MonthlyEarningsChart }))
+);
 const RecentDaysChartLazy = lazy(() => load().then((m) => ({ default: m.RecentDaysChart })));
 const DistributionDonutChartLazy = lazy(() =>
   load().then((m) => ({ default: m.DistributionDonutChart }))
@@ -13,7 +16,7 @@ const AnnualEarningsChartLazy = lazy(() =>
 );
 
 const ChartSkeleton: React.FC = () => (
-  <div className="h-48 w-full rounded-xl bg-app/60 animate-pulse" aria-hidden="true" />
+  <div className="h-[284px] w-full rounded-xl bg-app/60 animate-pulse" aria-hidden="true" />
 );
 
 function withSuspense<P extends object>(Component: React.ComponentType<P>): React.FC<P> {
@@ -26,6 +29,7 @@ function withSuspense<P extends object>(Component: React.ComponentType<P>): Reac
 }
 
 export const MonthlyBarChart = withSuspense(MonthlyBarChartLazy);
+export const MonthlyEarningsChart = withSuspense(MonthlyEarningsChartLazy);
 export const RecentDaysChart = withSuspense(RecentDaysChartLazy);
 export const DistributionDonutChart = withSuspense(DistributionDonutChartLazy);
 export const AnnualEarningsChart = withSuspense(AnnualEarningsChartLazy);

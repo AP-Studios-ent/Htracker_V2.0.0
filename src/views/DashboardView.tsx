@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Calendar,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -27,7 +26,13 @@ import {
   pad,
   toLocalISO,
 } from '../utils/calculations';
-import { DistributionDonutChart, MonthlyBarChart, RecentDaysChart } from '../components/LazyCharts';
+import {
+  DistributionDonutChart,
+  MonthlyBarChart,
+  MonthlyEarningsChart,
+  RecentDaysChart,
+} from '../components/LazyCharts';
+import { SegmentedToggle } from '../components/SegmentedToggle';
 
 interface DashboardViewProps {
   giorni: Giorno[];
@@ -76,6 +81,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [planSabNum, setPlanSabNum] = useState('1');
   const [quickBusy, setQuickBusy] = useState<number | null>(null);
 
+  const [monthChart, setMonthChart] = useState<'ore' | 'guadagno'>('ore');
+
   const debounceRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -120,8 +127,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const diffExtra = cur.extra - pm.extra;
   const diffOrd = cur.ord - pm.ord;
 
-  const ferieHours = cur.ferie * Number(settings.ore_ordinarie || 8);
+  // Same rule as computeMonth, so a day off on Saturday does not eat into the worked hours
+  const ferieHours = cur.gg
+    .filter((g) => g.is_ferie)
+    .reduce((s, g) => s + calcExtra(0, g.is_sabato, true, settings, g.data).ordinarie, 0);
   const ordWorkHours = Math.max(0, cur.ord - ferieHours);
+
+  const prevHours = pm.ord + pm.extra;
+  const prevExtraPct = prevHours > 0 ? Math.round((pm.extra / prevHours) * 100) : null;
 
   // Today card
   const todayIsSunday = todayDate.getDay() === 0;
@@ -914,61 +927,59 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* Charts Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-4 rounded-2xl bg-surface border border-line p-5 flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <div>
-              <h3 className="text-xs font-semibold text-white">Ultimi 5 giorni</h3>
-              <p className="text-[11px] text-slate-400">
-                Soglia ordinaria {fmtHours(settings.ore_ordinarie)}h
-              </p>
-            </div>
-            <Calendar className="h-4 w-4 text-blue-400/70 shrink-0" />
+        <div className="lg:col-span-7 xl:col-span-5 min-w-0 rounded-2xl bg-surface border border-line p-5">
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <h3 className="text-sm font-semibold text-white">
+              Andamento · {MONTHS_IT[curMonth - 1]}
+            </h3>
+            <SegmentedToggle
+              label="Dato da mostrare nel grafico del mese"
+              value={monthChart}
+              onChange={setMonthChart}
+              options={[
+                { value: 'ore', label: 'Ore' },
+                { value: 'guadagno', label: 'Guadagno' },
+              ]}
+            />
           </div>
+          {/* The key drops the selected day when the month changes */}
+          {monthChart === 'ore' ? (
+            <MonthlyBarChart
+              key={`${curYear}-${curMonth}`}
+              year={curYear}
+              month={curMonth}
+              monthGiorni={cur.gg}
+              settings={settings}
+            />
+          ) : (
+            <MonthlyEarningsChart
+              key={`${curYear}-${curMonth}`}
+              year={curYear}
+              month={curMonth}
+              monthGiorni={cur.gg}
+              prevGiorni={pm.gg}
+              goal={goalValue}
+              settings={settings}
+            />
+          )}
+        </div>
+
+        <div className="lg:col-span-5 xl:col-span-4 min-w-0 rounded-2xl bg-surface border border-line p-5">
+          <h3 className="text-sm font-semibold text-white mb-4 lg:min-h-[42px] lg:flex lg:items-center">
+            Ultimi 7 giorni
+          </h3>
           <RecentDaysChart giorniByDate={giorniByDate} settings={settings} />
         </div>
 
-        <div className="lg:col-span-5 rounded-2xl bg-surface border border-line p-5 flex flex-col justify-between">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <div>
-              <h3 className="text-xs font-semibold text-white">
-                Andamento ore · {MONTHS_IT[curMonth - 1]}
-              </h3>
-              <p className="text-[11px] text-slate-400">
-                {cur.gg.length} giorni registrati nel mese
-              </p>
-            </div>
-            <div className="flex items-center gap-3 text-[10px] text-slate-400">
-              <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-blue-500" />
-                Ord.
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-amber-500" />
-                Extra
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-cyan-400" />
-                Ferie
-              </span>
-            </div>
-          </div>
-          <MonthlyBarChart
-            year={curYear}
-            month={curMonth}
-            monthGiorni={cur.gg}
-            settings={settings}
-          />
-        </div>
-
-       <div className="lg:col-span-3 min-w-0 overflow-hidden rounded-2xl bg-surface border border-line p-5 flex flex-col justify-between">
-          <div className="mb-3">
-            <h3 className="text-xs font-semibold text-white">Distribuzione ore</h3>
-            <p className="text-[11px] text-slate-400">Ripartizione percentuale</p>
-          </div>
+        <div className="lg:col-span-12 xl:col-span-3 min-w-0 rounded-2xl bg-surface border border-line p-5">
+          <h3 className="text-sm font-semibold text-white mb-4 xl:min-h-[42px] xl:flex xl:items-center">
+            Distribuzione ore · {MONTHS_IT[curMonth - 1]}
+          </h3>
           <DistributionDonutChart
             ordWork={ordWorkHours}
             extra={cur.extra}
             ferieHours={ferieHours}
+            prevExtraPct={prevExtraPct}
           />
         </div>
       </div>

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react';
 import type { Giorno, Pagamento, UserSettings } from '../types/htracker';
 import {
@@ -10,6 +10,7 @@ import {
   getTrasfertaVal,
 } from '../utils/calculations';
 import { AnnualEarningsChart } from '../components/LazyCharts';
+import { SegmentedToggle } from '../components/SegmentedToggle';
 import { DayRow } from '../components/DayRow';
 
 interface AnnualViewProps {
@@ -33,8 +34,12 @@ export const AnnualView: React.FC<AnnualViewProps> = ({
   onAskDeletePayment,
   onOpenEditDay,
 }) => {
+  const [chartMode, setChartMode] = useState<'mensile' | 'cumulato'>('mensile');
+
   const stats = useMemo(() => {
     const ggAnno = giorni.filter((g) => g.anno === annualYear);
+
+    const ggPrec = giorni.filter((g) => g.anno === annualYear - 1);
 
     let totRicavi = 0;
     let hExtra = 0;
@@ -67,6 +72,7 @@ export const AnnualView: React.FC<AnnualViewProps> = ({
 
     return {
       ggAnno,
+      ggPrec,
       totRicavi,
       totTrasferta,
       totGenerale,
@@ -211,10 +217,27 @@ export const AnnualView: React.FC<AnnualViewProps> = ({
 
       {/* Annual Chart */}
       <div className="rounded-2xl bg-surface border border-line p-5">
-        <h2 className="text-xs font-semibold text-slate-300 mb-3">
-          Andamento guadagni mensili · {annualYear}
-        </h2>
-        <AnnualEarningsChart yearGiorni={stats.ggAnno} settings={settings} />
+        <div className="flex items-center justify-between gap-3 mb-4">
+          <h2 className="text-sm font-semibold text-white">Guadagni {annualYear}</h2>
+          <SegmentedToggle
+            label="Tipo di grafico annuale"
+            value={chartMode}
+            onChange={setChartMode}
+            options={[
+              { value: 'mensile', label: 'Mensile' },
+              { value: 'cumulato', label: 'Cumulato' },
+            ]}
+          />
+        </div>
+        {/* The key drops the selected month when the year changes */}
+        <AnnualEarningsChart
+          key={annualYear}
+          year={annualYear}
+          mode={chartMode}
+          yearGiorni={stats.ggAnno}
+          prevYearGiorni={stats.ggPrec}
+          settings={settings}
+        />
       </div>
 
       {/* Bottom 2-Column Split: Payments + Recent Movements */}

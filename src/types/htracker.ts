@@ -83,6 +83,8 @@ export interface MonthStats {
   trasferta: number;
   totale: number;
   ferie: number;
+  /** Logged days that enter the totals: every day in `gg` except vacation on Saturday. */
+  giorniContati: number;
 }
 
 export interface BenchmarkStats {

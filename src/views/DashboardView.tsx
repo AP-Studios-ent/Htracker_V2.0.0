@@ -177,13 +177,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     },
     {
       label: 'Giorni registrati',
-      value: String(cur.gg.length),
+      value: String(cur.giorniContati),
       sub: cur.ferie > 0 ? `${cur.ferie} gg ferie` : 'Nessuna ferie',
       dot: 'bg-slate-400',
     },
     {
       label: 'Media extra / giorno',
-      value: cur.gg.length > 0 ? `${fmtHours(cur.extra / cur.gg.length)}h` : '—',
+      value: cur.giorniContati > 0 ? `${fmtHours(cur.extra / cur.giorniContati)}h` : '—',
       sub: `Media 12 mesi € ${fmtEur(bench.avgRicavi)}`,
       dot: 'bg-violet-400',
     },

@@ -130,6 +130,7 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
     let valid = 0;
     let excluded = 0;
     let future = 0;
+    let sabati = 0;
     while (curr <= end) {
       const iso = toLocalISO(curr);
       if (curr.getDay() === 0 || isFestivo(iso)) {
@@ -138,10 +139,11 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
         future++;
       } else {
         valid++;
+        if (curr.getDay() === 6) sabati++;
       }
       curr.setDate(curr.getDate() + 1);
     }
-    return { valid, excluded, future };
+    return { valid, excluded, future, sabati };
   };
 
   const rangeSummary = useMemo(() => {
@@ -195,6 +197,7 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
       type === 'ferie' ? 'Ferie' : `Lavoro (${oreCustom ?? settings.ore_ordinarie}h/giorno)`;
     let msg = `${sum.valid} ${sum.valid === 1 ? 'giorno verrà segnato' : 'giorni verranno segnati'} come "${label}".`;
     if (sum.excluded > 0) msg += ` ${sum.excluded} domeniche/festivi esclusi automaticamente.`;
+    if (type === 'ferie' && sum.sabati > 0) msg += ` Ferie di sabato non conteggiate: ${sum.sabati}.`;
     if (type === 'lavoro' && sum.future > 0) msg += ` ${sum.future} giorni futuri ignorati.`;
 
     onAskConfirm('Conferma Intervallo', msg, 'Applica', false, async () => {
@@ -405,7 +408,7 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
               <div>
                 <div className="text-[11px] text-slate-400">Giorni</div>
                 <div className="font-num text-lg font-bold text-white mt-0.5">
-                  {monthSummary.gg.length}
+                  {monthSummary.giorniContati}
                 </div>
               </div>
               <div className="border-l border-line">

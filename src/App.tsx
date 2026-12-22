@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   BarChart3,
   BookOpen,
   CalendarPlus,
@@ -22,6 +23,7 @@ import type {
 } from './types/htracker';
 import { APP_VERSION, formatItalianDate, getInitials, getTodayISO } from './utils/calculations';
 import { BrandLogo } from './components/BrandLogo';
+import { LoadErrorScreen } from './components/LoadErrorScreen';
 import { LoginScreen } from './components/LoginScreen';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import {
@@ -72,6 +74,8 @@ export default function App() {
     user,
     authReady,
     dataLoading,
+    loadError,
+    retryLoad,
     authError,
     settings,
     obiettivi,
@@ -485,6 +489,11 @@ export default function App() {
     );
   }, [openConfirm, logout]);
 
+  // 0. First load failed: explain why and offer a retry instead of an endless splash
+  if (user && dataLoading && loadError) {
+    return <LoadErrorScreen message={loadError} onRetry={retryLoad} onLogout={logout} />;
+  }
+
   // 1. Initial auth / data splash screen
   if (!authReady || (user && dataLoading)) {
     return (
@@ -647,6 +656,23 @@ export default function App() {
             <div className="bg-amber-500/15 border-b border-amber-500/30 px-4 py-2 text-xs text-amber-200 flex items-center justify-center gap-2">
               <WifiOff className="h-3.5 w-3.5 shrink-0" />
               <span>Sei offline — le modifiche verranno sincronizzate al ritorno della rete.</span>
+            </div>
+          )}
+
+          {isOnline && loadError && (
+            <div
+              role="alert"
+              className="bg-red-500/15 border-b border-red-500/30 px-4 py-1 text-xs text-red-200 flex items-center justify-center gap-3"
+            >
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              <span>I dati mostrati potrebbero non essere aggiornati. {loadError}</span>
+              <button
+                type="button"
+                onClick={retryLoad}
+                className="min-h-[44px] px-2 shrink-0 font-semibold text-white underline underline-offset-2 cursor-pointer"
+              >
+                Riprova
+              </button>
             </div>
           )}
         </div>

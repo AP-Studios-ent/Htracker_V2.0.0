@@ -18,7 +18,15 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { auth, db, googleProvider, handleFirestoreError, OperationType } from './firebase';
+import {
+  auth,
+  db,
+  describeReadError,
+  googleProvider,
+  handleFirestoreError,
+  logFirestoreError,
+  OperationType,
+} from './firebase';
 import type {
   Giorno,
   GiornoInput,
@@ -33,6 +41,9 @@ import { DEFAULT_OBIETTIVI, DEFAULT_SETTINGS } from '../utils/calculations';
 
 /** How a rate change applies: to every date, or only from a given day on. */
 export type RateChangeScope = { mode: 'retroattivo' } | { mode: 'dal'; dal: string };
+
+/** How long a load may stay silent before the user is told and offered a retry. */
+const LOAD_TIMEOUT_MS = 15000;
 
 const ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -112,8 +123,10 @@ function generateSafeId(prefix: string): string {
 export function useHTrackerData() {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const [profileReady, setProfileReady] = useState(false);
+  /** True until the first complete load from the server; a later failed read leaves it false. */
   const [dataLoading, setDataLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [authError, setAuthError] = useState<string | null>(null);
 
   const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
@@ -137,168 +150,222 @@ export function useHTrackerData() {
 
   // 1. Auth state listener
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (u) => {
+    const unsub = onAuthStateChanged(auth, (u) => {
       setUser(u);
       setAuthReady(true);
       setAuthError(null);
+      setLoadError(null);
+      setDataLoading(Boolean(u));
 
       if (!u) {
-        setProfileReady(false);
-        setDataLoading(false);
         setGiorni([]);
         setPagamenti([]);
         setSettings(DEFAULT_SETTINGS);
         setObiettivi(DEFAULT_OBIETTIVI);
         setObiettiviAnni({});
-        return;
-      }
-
-      setDataLoading(true);
-      // Ensure parent user document exists before attaching subcollection listeners
-      const userPath = `users/${u.uid}`;
-      try {
-        const userRef = doc(db, 'users', u.uid);
-        const snap = await getDoc(userRef);
-        if (!snap.exists()) {
-          const displayName = (u.displayName || '').trim();
-          const nameParts = displayName.split(/\s+/);
-          const firstName = (nameParts[0] || 'Utente').slice(0, 80);
-          const lastName = nameParts.slice(1).join(' ').slice(0, 80);
-
-          await setDoc(userRef, {
-            userId: u.uid,
-            nome_utente: firstName,
-            full_nome: firstName,
-            cognome_utente: lastName,
-            email_report: (u.email || '').slice(0, 160),
-            ore_ordinarie: DEFAULT_SETTINGS.ore_ordinarie,
-            ore_ordinarie_sabato: DEFAULT_SETTINGS.ore_ordinarie_sabato,
-            tariffa_straordinario: DEFAULT_SETTINGS.tariffa_straordinario,
-            trasferta_italia: DEFAULT_SETTINGS.trasferta_italia,
-            trasferta_europa: DEFAULT_SETTINGS.trasferta_europa,
-            trasferta_extra_ue: DEFAULT_SETTINGS.trasferta_extra_ue,
-            obiettivi: [...DEFAULT_OBIETTIVI],
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        }
-        setProfileReady(true);
-      } catch (err) {
-        setDataLoading(false);
-        handleFirestoreError(err, OperationType.WRITE, userPath);
       }
     });
     return () => unsub();
   }, []);
 
-  // 2. Real-time Firestore listeners once auth & parent profile are ready
+  // 2. Load the user's data and keep it live. Retrying re-runs this effect from scratch.
   useEffect(() => {
-    if (!authReady || !user || !profileReady) return;
+    if (!user) return;
 
     const uid = user.uid;
-    let loadedProfile = false;
-    let loadedGiorni = false;
-    let loadedPagamenti = false;
+    const userPath = `users/${uid}`;
+    let cancelled = false;
+    let failed = false;
+    let unsubscribe = () => {};
+    const synced = { profile: false, giorni: false, pagamenti: false };
 
-    const checkAllLoaded = () => {
-      if (loadedProfile && loadedGiorni && loadedPagamenti) {
+    // Errors go to state instead of being thrown: no ErrorBoundary can catch a throw from here.
+    const fail = (err: unknown, op: OperationType, path: string) => {
+      if (cancelled) return;
+      failed = true;
+      clearTimeout(timer);
+      logFirestoreError(err, op, path);
+      setLoadError(describeReadError(err));
+    };
+
+    // Offline, Firestore may neither answer nor fail. The listeners stay attached, so a late
+    // answer still completes the load and clears the message.
+    const timer = setTimeout(() => {
+      if (!cancelled) setLoadError(describeReadError({ code: 'unavailable' }));
+    }, LOAD_TIMEOUT_MS);
+
+    const markSynced = (key: keyof typeof synced) => {
+      if (synced[key]) return;
+      synced[key] = true;
+      if (!failed && synced.profile && synced.giorni && synced.pagamenti) {
+        clearTimeout(timer);
+        setLoadError(null);
         setDataLoading(false);
       }
     };
 
-    const userPath = `users/${uid}`;
-    const unsubProfile = onSnapshot(
-      doc(db, 'users', uid),
-      (snap) => {
-        if (snap.exists()) {
-          const d = snap.data();
-          setSettings({
-            nome_utente: String(d.nome_utente ?? DEFAULT_SETTINGS.nome_utente),
-            full_nome: String(d.full_nome ?? ''),
-            cognome_utente: String(d.cognome_utente ?? ''),
-            email_report: String(d.email_report ?? user.email ?? ''),
-            ore_ordinarie: Number(d.ore_ordinarie ?? DEFAULT_SETTINGS.ore_ordinarie),
-            ore_ordinarie_sabato: Number(
-              d.ore_ordinarie_sabato ?? DEFAULT_SETTINGS.ore_ordinarie_sabato
-            ),
-            tariffa_straordinario: Number(
-              d.tariffa_straordinario ?? DEFAULT_SETTINGS.tariffa_straordinario
-            ),
-            trasferta_italia: Number(d.trasferta_italia ?? DEFAULT_SETTINGS.trasferta_italia),
-            trasferta_europa: Number(d.trasferta_europa ?? DEFAULT_SETTINGS.trasferta_europa),
-            trasferta_extra_ue: Number(
-              d.trasferta_extra_ue ?? DEFAULT_SETTINGS.trasferta_extra_ue
-            ),
-            tariffe_storico: parseStorico(d.tariffe_storico),
-          });
-          if (Array.isArray(d.obiettivi) && d.obiettivi.length === 12) {
-            setObiettivi(d.obiettivi.map((v: unknown) => Number(v) || 0));
+    // Ensure the parent user document exists before attaching the listeners
+    const ensureProfile = async () => {
+      const userRef = doc(db, 'users', uid);
+      const snap = await getDoc(userRef);
+      if (cancelled || snap.exists()) return;
+      const displayName = (user.displayName || '').trim();
+      const nameParts = displayName.split(/\s+/);
+      const firstName = (nameParts[0] || 'Utente').slice(0, 80);
+      const lastName = nameParts.slice(1).join(' ').slice(0, 80);
+
+      await setDoc(userRef, {
+        userId: uid,
+        nome_utente: firstName,
+        full_nome: firstName,
+        cognome_utente: lastName,
+        email_report: (user.email || '').slice(0, 160),
+        ore_ordinarie: DEFAULT_SETTINGS.ore_ordinarie,
+        ore_ordinarie_sabato: DEFAULT_SETTINGS.ore_ordinarie_sabato,
+        tariffa_straordinario: DEFAULT_SETTINGS.tariffa_straordinario,
+        trasferta_italia: DEFAULT_SETTINGS.trasferta_italia,
+        trasferta_europa: DEFAULT_SETTINGS.trasferta_europa,
+        trasferta_extra_ue: DEFAULT_SETTINGS.trasferta_extra_ue,
+        obiettivi: [...DEFAULT_OBIETTIVI],
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    };
+
+    // Until the server has answered, a snapshot from cache is not the real data: offline it is
+    // simply empty, and showing it would look like every record was lost. Metadata changes are
+    // included because the server confirming an empty list changes nothing but the metadata.
+    const withMetadata = { includeMetadataChanges: true };
+
+    const attachListeners = () => {
+      let lastProfile = '';
+      const unsubProfile = onSnapshot(
+        doc(db, 'users', uid),
+        withMetadata,
+        (snap) => {
+          if (!synced.profile && snap.metadata.fromCache) return;
+          // Skip metadata-only events, which would reset a settings form being edited
+          const serialized = JSON.stringify(snap.data() ?? null);
+          if (serialized === lastProfile) return;
+          lastProfile = serialized;
+          if (snap.exists()) {
+            const d = snap.data();
+            setSettings({
+              nome_utente: String(d.nome_utente ?? DEFAULT_SETTINGS.nome_utente),
+              full_nome: String(d.full_nome ?? ''),
+              cognome_utente: String(d.cognome_utente ?? ''),
+              email_report: String(d.email_report ?? user.email ?? ''),
+              ore_ordinarie: Number(d.ore_ordinarie ?? DEFAULT_SETTINGS.ore_ordinarie),
+              ore_ordinarie_sabato: Number(
+                d.ore_ordinarie_sabato ?? DEFAULT_SETTINGS.ore_ordinarie_sabato
+              ),
+              tariffa_straordinario: Number(
+                d.tariffa_straordinario ?? DEFAULT_SETTINGS.tariffa_straordinario
+              ),
+              trasferta_italia: Number(d.trasferta_italia ?? DEFAULT_SETTINGS.trasferta_italia),
+              trasferta_europa: Number(d.trasferta_europa ?? DEFAULT_SETTINGS.trasferta_europa),
+              trasferta_extra_ue: Number(
+                d.trasferta_extra_ue ?? DEFAULT_SETTINGS.trasferta_extra_ue
+              ),
+              tariffe_storico: parseStorico(d.tariffe_storico),
+            });
+            if (Array.isArray(d.obiettivi) && d.obiettivi.length === 12) {
+              setObiettivi(d.obiettivi.map((v: unknown) => Number(v) || 0));
+            }
+            setObiettiviAnni(parseObiettiviAnni(d.obiettivi_anni));
           }
-          setObiettiviAnni(parseObiettiviAnni(d.obiettivi_anni));
-        }
-        loadedProfile = true;
-        checkAllLoaded();
-      },
-      (err) => handleFirestoreError(err, OperationType.GET, userPath)
-    );
+          markSynced('profile');
+        },
+        (err) => fail(err, OperationType.GET, userPath)
+      );
 
-    const giorniPath = `users/${uid}/giorni`;
-    const giorniQ = query(collection(db, 'users', uid, 'giorni'), where('userId', '==', uid));
-    const unsubGiorni = onSnapshot(
-      giorniQ,
-      (snap) => {
-        const items: Giorno[] = snap.docs.map((docSnap) => {
-          const d = docSnap.data();
-          return {
-            id: docSnap.id,
-            userId: String(d.userId || uid),
-            data: String(d.data || docSnap.id),
-            anno: Number(d.anno),
-            mese: Number(d.mese),
-            giorno: Number(d.giorno),
-            ore_totali: Number(d.ore_totali) || 0,
-            is_sabato: Boolean(d.is_sabato),
-            note: String(d.note || ''),
-            is_trasferta: Boolean(d.is_trasferta),
-            tariffa_trasferta: (d.tariffa_trasferta || '') as TariffaTrasferta,
-            is_ferie: Boolean(d.is_ferie),
-          };
-        });
-        setGiorni(items);
-        loadedGiorni = true;
-        checkAllLoaded();
-      },
-      (err) => handleFirestoreError(err, OperationType.LIST, giorniPath)
-    );
+      const giorniPath = `users/${uid}/giorni`;
+      const giorniQ = query(collection(db, 'users', uid, 'giorni'), where('userId', '==', uid));
+      const unsubGiorni = onSnapshot(
+        giorniQ,
+        withMetadata,
+        (snap) => {
+          if (!synced.giorni && snap.metadata.fromCache) return;
+          if (synced.giorni && snap.docChanges().length === 0) return;
+          const items: Giorno[] = snap.docs.map((docSnap) => {
+            const d = docSnap.data();
+            return {
+              id: docSnap.id,
+              userId: String(d.userId || uid),
+              data: String(d.data || docSnap.id),
+              anno: Number(d.anno),
+              mese: Number(d.mese),
+              giorno: Number(d.giorno),
+              ore_totali: Number(d.ore_totali) || 0,
+              is_sabato: Boolean(d.is_sabato),
+              note: String(d.note || ''),
+              is_trasferta: Boolean(d.is_trasferta),
+              tariffa_trasferta: (d.tariffa_trasferta || '') as TariffaTrasferta,
+              is_ferie: Boolean(d.is_ferie),
+            };
+          });
+          setGiorni(items);
+          markSynced('giorni');
+        },
+        (err) => fail(err, OperationType.LIST, giorniPath)
+      );
 
-    const pagamentiPath = `users/${uid}/pagamenti`;
-    const pagamentiQ = query(collection(db, 'users', uid, 'pagamenti'), where('userId', '==', uid));
-    const unsubPagamenti = onSnapshot(
-      pagamentiQ,
-      (snap) => {
-        const items: Pagamento[] = snap.docs.map((docSnap) => {
-          const d = docSnap.data();
-          return {
-            id: docSnap.id,
-            userId: String(d.userId || uid),
-            data: String(d.data || ''),
-            importo: Number(d.importo) || 0,
-            note: String(d.note || ''),
-          };
-        });
-        setPagamenti(items);
-        loadedPagamenti = true;
-        checkAllLoaded();
+      const pagamentiPath = `users/${uid}/pagamenti`;
+      const pagamentiQ = query(collection(db, 'users', uid, 'pagamenti'), where('userId', '==', uid));
+      const unsubPagamenti = onSnapshot(
+        pagamentiQ,
+        withMetadata,
+        (snap) => {
+          if (!synced.pagamenti && snap.metadata.fromCache) return;
+          if (synced.pagamenti && snap.docChanges().length === 0) return;
+          const items: Pagamento[] = snap.docs.map((docSnap) => {
+            const d = docSnap.data();
+            return {
+              id: docSnap.id,
+              userId: String(d.userId || uid),
+              data: String(d.data || ''),
+              importo: Number(d.importo) || 0,
+              note: String(d.note || ''),
+            };
+          });
+          setPagamenti(items);
+          markSynced('pagamenti');
+        },
+        (err) => fail(err, OperationType.LIST, pagamentiPath)
+      );
+
+      unsubscribe = () => {
+        unsubProfile();
+        unsubGiorni();
+        unsubPagamenti();
+      };
+    };
+
+    ensureProfile().then(
+      () => {
+        if (!cancelled) attachListeners();
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, pagamentiPath)
+      (err) => fail(err, OperationType.GET, userPath)
     );
 
     return () => {
-      unsubProfile();
-      unsubGiorni();
-      unsubPagamenti();
+      cancelled = true;
+      clearTimeout(timer);
+      unsubscribe();
     };
-  }, [authReady, user, profileReady]);
+  }, [user, loadAttempt]);
+
+  const retryLoad = useCallback(() => {
+    setLoadError(null);
+    setLoadAttempt((n) => n + 1);
+  }, []);
+
+  // Retry on its own as soon as the network is back
+  useEffect(() => {
+    if (!loadError) return;
+    window.addEventListener('online', retryLoad);
+    return () => window.removeEventListener('online', retryLoad);
+  }, [loadError, retryLoad]);
 
   // 3. Auth Actions
   const loginWithGoogle = useCallback(async () => {
@@ -657,6 +724,8 @@ export function useHTrackerData() {
     user,
     authReady,
     dataLoading,
+    loadError,
+    retryLoad,
     authError,
     settings,
     obiettivi,

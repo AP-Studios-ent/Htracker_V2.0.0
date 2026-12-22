@@ -35,11 +35,12 @@ export interface FirestoreErrorInfo {
   };
 }
 
-export function handleFirestoreError(
+/** Logs a Firestore failure with its context, without throwing. */
+export function logFirestoreError(
   error: unknown,
   operationType: OperationType,
   path: string | null
-): never {
+): FirestoreErrorInfo {
   const errInfo: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
     authInfo: {
@@ -58,7 +59,32 @@ export function handleFirestoreError(
     path,
   };
   console.error('Firestore Error: ', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
+  return errInfo;
+}
+
+/** For writes awaited by the caller. Never use it in a listener: nobody catches the throw there. */
+export function handleFirestoreError(
+  error: unknown,
+  operationType: OperationType,
+  path: string | null
+): never {
+  throw new Error(JSON.stringify(logFirestoreError(error, operationType, path)));
+}
+
+/** User-facing explanation of a failed read. */
+export function describeReadError(error: unknown): string {
+  switch ((error as { code?: string } | null)?.code) {
+    case 'resource-exhausted':
+      return 'È stata raggiunta la quota giornaliera di lettura del database. Si ripristina automaticamente entro domani.';
+    case 'permission-denied':
+    case 'unauthenticated':
+      return 'Il database ha rifiutato l’accesso ai tuoi dati. Riprova oppure esci e accedi di nuovo col tuo account Google.';
+    case 'unavailable':
+    case 'deadline-exceeded':
+      return 'Il database non risponde. Controlla la connessione e riprova.';
+    default:
+      return 'Si è verificato un errore durante la lettura dei dati. Riprova tra poco.';
+  }
 }
 
 async function testConnection() {

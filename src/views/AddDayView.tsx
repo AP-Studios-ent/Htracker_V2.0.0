@@ -1,7 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Check,
   ChevronDown,
+  Pencil,
+  Plane,
+  Plus,
   ChevronLeft,
   ChevronRight,
   Layers,
@@ -9,7 +11,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { HoursInput } from '../components/HoursInput';
+import { DayEditor } from '../components/DayEditor';
 import type { Giorno, GiornoInput, TariffaTrasferta, UserSettings } from '../types/htracker';
 import {
   calcExtra,
@@ -60,13 +62,9 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
   const [calYear, setCalYear] = useState(() => parseInt((initialDate || todayIso).slice(0, 4), 10));
   const [calMonth, setCalMonth] = useState(() => parseInt((initialDate || todayIso).slice(5, 7), 10));
 
-  // Single-day form state
-  const [isFerie, setIsFerie] = useState(false);
-  const [ore, setOre] = useState('');
-  const [isTrasferta, setIsTrasferta] = useState(false);
-  const [tariffa, setTariffa] = useState<Exclude<TariffaTrasferta, ''>>('italia');
-  const [note, setNote] = useState('');
-  const [saving, setSaving] = useState(false);
+  // Full-screen day editor
+  const [editorOpen, setEditorOpen] = useState(false);
+  const dayCardRef = useRef<HTMLDivElement | null>(null);
 
   // Multi-select range state
   const [multiSelectMode, setMultiSelectMode] = useState(false);
@@ -91,24 +89,6 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
   }, [initialDate]);
 
   const existingDay = giorniByDate.get(selectedDate);
-
-  // Load selected date into form whenever date or stored record changes
-  useEffect(() => {
-    if (existingDay) {
-      setIsFerie(existingDay.is_ferie);
-      setOre(String(existingDay.ore_totali));
-      setIsTrasferta(existingDay.is_trasferta);
-      setTariffa((existingDay.tariffa_trasferta || 'italia') as Exclude<TariffaTrasferta, ''>);
-      setNote(existingDay.note || '');
-    } else {
-      const isFuture = selectedDate > todayIso;
-      setIsFerie(isFuture);
-      setOre(isFuture ? String(settings.ore_ordinarie || 8) : '');
-      setIsTrasferta(false);
-      setTariffa('italia');
-      setNote('');
-    }
-  }, [selectedDate, existingDay, todayIso, settings.ore_ordinarie]);
 
   const changeCalMonth = (delta: number) => {
     let m = calMonth + delta;
@@ -196,6 +176,11 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
     setRangeStart(null);
     setRangeEnd(null);
     setSelectedDate(iso);
+    // A day not logged yet opens the editor straight away; a logged one shows its summary
+    if (!giorniByDate.has(iso)) setEditorOpen(true);
+    else if (window.matchMedia('(max-width: 1023px)').matches) {
+      window.setTimeout(() => dayCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
+    }
   };
 
   const applyRangeAction = (type: 'ferie' | 'lavoro', oreCustom?: number) => {
@@ -249,59 +234,18 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
     });
   };
 
-  // Single day save
-  const handleSaveSingle = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedDate) {
-      onToast('Seleziona una data', true);
-      return;
-    }
-    if (!isFerie && selectedDate > todayIso) {
-      onToast('Non puoi registrare ore lavorative nel futuro (usa Ferie per pianificare)', true);
-      return;
-    }
-    const oreNum = isFerie ? settings.ore_ordinarie || 8 : parseFloat(ore);
-    if (!isFerie && (Number.isNaN(oreNum) || oreNum < 0 || oreNum > 24)) {
-      onToast('Inserisci un numero di ore valido (0–24)', true);
-      return;
-    }
-
-    setSaving(true);
-    try {
-      await onSaveDay({
-        data: selectedDate,
-        ore_totali: oreNum,
-        is_ferie: isFerie,
-        is_trasferta: isFerie ? false : isTrasferta,
-        tariffa_trasferta: isFerie || !isTrasferta ? '' : tariffa,
-        note,
-      });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  // Live preview for single day
-  const singlePreview = useMemo(() => {
-    const oreNum = isFerie ? settings.ore_ordinarie || 8 : parseFloat(ore);
-    if (!selectedDate || Number.isNaN(oreNum)) return null;
-    const isSab = new Date(`${selectedDate}T12:00:00`).getDay() === 6;
-    const c = calcExtra(oreNum, isSab, isFerie, settings, selectedDate);
-    const extraPay = ricavoExtra(c.straordinarie, settings, selectedDate);
-    const trasfPay =
-      !isFerie && isTrasferta
-        ? getTrasfertaVal(
-            { is_trasferta: true, is_ferie: false, tariffa_trasferta: tariffa, data: selectedDate },
-            settings
-          )
-        : 0;
+  // Summary of the selected day (when already logged)
+  const selectedSummary = useMemo(() => {
+    if (!existingDay) return null;
+    const c = calcExtra(existingDay.ore_totali, existingDay.is_sabato, existingDay.is_ferie, settings, existingDay.data);
+    const trasf = getTrasfertaVal(existingDay, settings);
     return {
       ord: c.ordinarie,
       extra: c.straordinarie,
-      trasfPay,
-      totalPay: extraPay + trasfPay,
+      trasf,
+      total: ricavoExtra(c.straordinarie, settings, existingDay.data) + trasf,
     };
-  }, [selectedDate, ore, isFerie, isTrasferta, tariffa, settings]);
+  }, [existingDay, settings]);
 
   // Rapid fill preview computation
   const rapidPlan = useMemo(() => {
@@ -442,11 +386,9 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="font-display text-2xl font-extrabold text-white">
-          Aggiungi <span className="text-blue-500">Giorno</span>
-        </h1>
+        <h1 className="font-display text-2xl font-bold text-white">Aggiungi giornata</h1>
         <p className="text-xs text-slate-400 mt-1">
-          Tocca una data sul calendario per registrare o modificare ore, ferie e trasferte
+          Tocca un giorno libero per registrarlo, o un giorno già registrato per vederne il riepilogo
         </p>
       </div>
 
@@ -454,12 +396,45 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* LEFT: Calendar + Month Summary + Range Banner */}
         <div className="lg:col-span-6 space-y-4">
-          <div className="rounded-2xl bg-surface border border-line p-5">
+          {/* Month Summary Strip */}
+          <div className="rounded-2xl bg-surface border border-line p-4">
+            <div className="text-xs text-slate-400 mb-3">
+              Riepilogo <strong className="text-slate-200">{MONTHS_IT[calMonth - 1]} {calYear}</strong>
+            </div>
+            <div className="grid grid-cols-4 gap-2 text-center">
+              <div>
+                <div className="text-[11px] text-slate-400">Giorni</div>
+                <div className="font-num text-lg font-bold text-white mt-0.5">
+                  {monthSummary.gg.length}
+                </div>
+              </div>
+              <div className="border-l border-line">
+                <div className="text-[11px] text-slate-400">Ordinarie</div>
+                <div className="font-num text-lg font-bold text-blue-400 mt-0.5">
+                  {fmtHours(monthSummary.ord)}h
+                </div>
+              </div>
+              <div className="border-l border-line">
+                <div className="text-[11px] text-slate-400">Extra</div>
+                <div className="font-num text-lg font-bold text-amber-400 mt-0.5">
+                  {fmtHours(monthSummary.extra)}h
+                </div>
+              </div>
+              <div className="border-l border-line">
+                <div className="text-[11px] text-slate-400">Ferie</div>
+                <div className="font-num text-lg font-bold text-cyan-400 mt-0.5">
+                  {monthSummary.ferie}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-surface border border-line p-4 sm:p-5">
             {/* Multi-select mode switch */}
             <div className="flex items-center justify-between pb-4 mb-4 border-b border-line">
-              <span className="flex items-center gap-2 text-xs font-semibold text-blue-400">
-                <Layers className="h-4 w-4" />
-                Selezione Multipla (Intervallo)
+              <span className="flex items-center gap-2 text-xs font-medium text-slate-300">
+                <Layers className="h-4 w-4 text-slate-400" />
+                Seleziona un intervallo di giorni
               </span>
               <button
                 type="button"
@@ -500,7 +475,7 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
               </button>
 
               <div className="flex items-center gap-2">
-                <span className="font-display text-base font-bold text-blue-300">
+                <span className="text-base font-semibold text-white">
                   {MONTHS_IT[calMonth - 1]} {calYear}
                 </span>
                 <button
@@ -689,226 +664,93 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
             )}
           </div>
 
-          {/* Month Summary Strip */}
-          <div className="rounded-2xl bg-surface border border-line p-4">
-            <div className="text-xs text-slate-400 mb-3">
-              Riepilogo <strong className="text-blue-400">{MONTHS_IT[calMonth - 1]} {calYear}</strong>
-            </div>
-            <div className="grid grid-cols-4 gap-2 text-center">
-              <div>
-                <div className="text-[11px] text-slate-400">Giorni</div>
-                <div className="font-num text-lg font-bold text-white mt-0.5">
-                  {monthSummary.gg.length}
-                </div>
-              </div>
-              <div className="border-l border-line">
-                <div className="text-[11px] text-slate-400">Ordinarie</div>
-                <div className="font-num text-lg font-bold text-blue-400 mt-0.5">
-                  {fmtHours(monthSummary.ord)}h
-                </div>
-              </div>
-              <div className="border-l border-line">
-                <div className="text-[11px] text-slate-400">Extra</div>
-                <div className="font-num text-lg font-bold text-amber-400 mt-0.5">
-                  {fmtHours(monthSummary.extra)}h
-                </div>
-              </div>
-              <div className="border-l border-line">
-                <div className="text-[11px] text-slate-400">Ferie</div>
-                <div className="font-num text-lg font-bold text-cyan-400 mt-0.5">
-                  {monthSummary.ferie}
-                </div>
-              </div>
-            </div>
-          </div>
         </div>
 
-        {/* RIGHT: Single-day Form + Rapid Fill */}
+        {/* RIGHT: Selected day + Rapid Fill */}
         <div className="lg:col-span-6 space-y-4">
-          <form
-            onSubmit={handleSaveSingle}
-            className={`rounded-2xl border p-5 space-y-4 transition-colors ${
-              existingDay
-                ? 'bg-emerald-950/20 border-emerald-500/40'
-                : 'bg-surface border-line'
-            }`}
-          >
-            {existingDay && (
-              <div className="flex items-center gap-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-3.5 py-2.5">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
-                  <Check className="h-4 w-4" />
-                </div>
-                <div>
-                  <div className="text-xs font-bold text-emerald-400">Giorno già registrato</div>
-                  <div className="text-[11px] text-slate-300">
-                    Salvando aggiornerai il record esistente senza creare duplicati.
-                  </div>
+          <div ref={dayCardRef} className="rounded-2xl bg-surface border border-line p-5 scroll-mb-24">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-xs text-slate-400">Giorno selezionato</div>
+                <div className="text-base font-semibold text-white capitalize truncate mt-0.5">
+                  {new Date(`${selectedDate}T12:00:00`).toLocaleDateString('it-IT', {
+                    weekday: 'long',
+                    day: 'numeric',
+                    month: 'long',
+                  })}
                 </div>
               </div>
-            )}
-
-            <div>
-              <label htmlFor="add-date-input" className="block text-xs font-medium text-slate-400 mb-1.5">
-                Data
-              </label>
-              <input
-                id="add-date-input"
-                type="date"
-                value={selectedDate}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setSelectedDate(val);
-                  if (val.length === 10) {
-                    setCalYear(parseInt(val.slice(0, 4), 10));
-                    setCalMonth(parseInt(val.slice(5, 7), 10));
-                  }
-                }}
-                className="w-full min-h-[46px] rounded-xl bg-app border border-line px-3.5 text-sm text-white focus:border-blue-500 focus:outline-none"
-              />
-            </div>
-
-            <div className="divide-y divide-line">
-              <div className="flex items-center justify-between py-2.5">
-                <span className="text-sm font-medium text-slate-200">Giorno di Ferie</span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={isFerie}
-                  onClick={() => {
-                    const next = !isFerie;
-                    setIsFerie(next);
-                    if (next) {
-                      setIsTrasferta(false);
-                      setOre(String(settings.ore_ordinarie || 8));
-                    }
-                  }}
-                  className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors cursor-pointer ${
-                    isFerie ? 'bg-cyan-500' : 'bg-surface-2 border border-line'
-                  }`}
-                >
-                  <span
-                    className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${
-                      isFerie ? 'translate-x-6' : 'translate-x-1'
-                    }`}
-                  />
-                </button>
-              </div>
-
-              {!isFerie && (
-                <div className="flex items-center justify-between py-2.5">
-                  <span className="text-sm font-medium text-slate-200">Trasferta</span>
+              {existingDay && (
+                <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
-                    role="switch"
-                    aria-checked={isTrasferta}
-                    onClick={() => setIsTrasferta(!isTrasferta)}
-                    className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors cursor-pointer ${
-                      isTrasferta ? 'bg-blue-600' : 'bg-surface-2 border border-line'
-                    }`}
+                    onClick={() => setEditorOpen(true)}
+                    aria-label="Modifica giornata"
+                    className="h-10 w-10 flex items-center justify-center rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-slate-200 cursor-pointer"
                   >
-                    <span
-                      className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${
-                        isTrasferta ? 'translate-x-6' : 'translate-x-1'
-                      }`}
-                    />
+                    <Pencil className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onAskDeleteDay(selectedDate)}
+                    aria-label="Elimina giornata"
+                    className="h-10 w-10 flex items-center justify-center rounded-xl bg-surface-2 hover:bg-rose-500/15 border border-line text-rose-400 cursor-pointer"
+                  >
+                    <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
               )}
             </div>
 
-            {!isFerie && (
+            {existingDay && selectedSummary ? (
               <>
-                <HoursInput id="add-hours-input" value={ore} onChange={setOre} />
-
-                {isTrasferta && (
-                  <div>
-                    <label className="block text-xs font-medium text-slate-400 mb-1.5">
-                      Destinazione Trasferta
-                    </label>
-                    <select
-                      value={tariffa}
-                      onChange={(e) =>
-                        setTariffa(e.target.value as Exclude<TariffaTrasferta, ''>)
-                      }
-                      className="w-full min-h-[46px] rounded-xl bg-app border border-line px-3.5 text-sm text-white focus:border-blue-500 focus:outline-none"
-                    >
-                      <option value="italia">Italia (€{settings.trasferta_italia})</option>
-                      <option value="europa">Europa (€{settings.trasferta_europa})</option>
-                      <option value="extra_ue">Extra UE (€{settings.trasferta_extra_ue})</option>
-                    </select>
+                <div className="mt-4 grid grid-cols-2 gap-2">
+                  <div className="rounded-xl bg-app/60 border border-line px-4 py-3">
+                    <div className="text-[11px] text-slate-500">Ore totali</div>
+                    <div className="font-num text-2xl font-bold text-white mt-0.5">
+                      {existingDay.is_ferie ? 'Ferie' : `${fmtHours(existingDay.ore_totali)}h`}
+                    </div>
                   </div>
-                )}
+                  <div className="rounded-xl bg-app/60 border border-line px-4 py-3">
+                    <div className="text-[11px] text-slate-500">Straordinari</div>
+                    <div
+                      className={`font-num text-2xl font-bold mt-0.5 ${
+                        selectedSummary.extra > 0 ? 'text-amber-300' : 'text-white'
+                      }`}
+                    >
+                      {fmtHours(selectedSummary.extra)}h
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-400">
+                  {selectedSummary.total > 0 && (
+                    <span className="font-num text-emerald-300 font-semibold">
+                      € {fmtEur(selectedSummary.total)} extra
+                    </span>
+                  )}
+                  {existingDay.is_trasferta && !existingDay.is_ferie && (
+                    <span className="inline-flex items-center gap-1">
+                      <Plane className="h-3.5 w-3.5 text-blue-400" />
+                      Trasferta {existingDay.tariffa_trasferta === 'extra_ue' ? 'Extra UE' : existingDay.tariffa_trasferta === 'europa' ? 'Europa' : 'Italia'}
+                    </span>
+                  )}
+                  {existingDay.note && <span className="truncate max-w-full">“{existingDay.note}”</span>}
+                </div>
               </>
-            )}
-
-            <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1.5">
-                Note (opzionale)
-              </label>
-              <textarea
-                rows={2}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="Es. cantiere, lavoro da remoto…"
-                className="w-full rounded-xl bg-app border border-line p-3.5 text-sm text-white focus:border-blue-500 focus:outline-none resize-none"
-              />
-            </div>
-
-            {singlePreview && (
-              <div className="rounded-xl bg-app border border-line p-3.5 space-y-1.5 text-xs">
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Ore ordinarie</span>
-                  <span className="font-num font-bold text-blue-400">
-                    {fmtHours(singlePreview.ord)}h
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Ore straordinarie</span>
-                  <span className="font-num font-bold text-amber-400">
-                    {fmtHours(singlePreview.extra)}h
-                  </span>
-                </div>
-                <div className="flex justify-between pt-1.5 border-t border-line">
-                  <span className="text-slate-300 font-medium">Ricavo stimato</span>
-                  <span className="font-num font-bold text-emerald-400">
-                    € {fmtEur(singlePreview.totalPay)}
-                    {singlePreview.trasfPay > 0
-                      ? ` (incl. € ${fmtEur(singlePreview.trasfPay)} trasf.)`
-                      : ''}
-                  </span>
-                </div>
-              </div>
-            )}
-
-            <div className="flex gap-2.5 pt-1">
-              <button
-                type="submit"
-                disabled={saving}
-                className={`flex-1 min-h-[46px] rounded-xl font-semibold text-sm text-white transition-colors cursor-pointer disabled:opacity-60 ${
-                  existingDay
-                    ? 'bg-emerald-600 hover:bg-emerald-500'
-                    : 'bg-blue-600 hover:bg-blue-500'
-                }`}
-              >
-                {saving
-                  ? 'Salvataggio…'
-                  : existingDay
-                    ? 'Applica Modifiche'
-                    : 'Salva Giorno'}
-              </button>
-
-              {existingDay && (
+            ) : (
+              <div className="mt-4">
+                <p className="text-sm text-slate-400">Nessuna ora registrata per questo giorno.</p>
                 <button
                   type="button"
-                  onClick={() => onAskDeleteDay(selectedDate)}
-                  aria-label="Elimina giorno"
-                  className="min-h-[46px] px-4 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-400 flex items-center justify-center cursor-pointer"
+                  onClick={() => setEditorOpen(true)}
+                  className="mt-3 w-full h-12 inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-semibold text-white transition-colors cursor-pointer"
                 >
-                  <Trash2 className="h-5 w-5" />
+                  <Plus className="h-4 w-4" />
+                  Registra giornata
                 </button>
-              )}
-            </div>
-          </form>
+              </div>
+            )}
+          </div>
 
           {/* Expandable Rapid Fill Card */}
           <div
@@ -1078,6 +920,21 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
           </div>
         </div>
       </div>
+
+      <DayEditor
+        open={editorOpen}
+        date={selectedDate}
+        existing={existingDay}
+        settings={settings}
+        todayIso={todayIso}
+        onClose={() => setEditorOpen(false)}
+        onSave={onSaveDay}
+        onDelete={(iso) => {
+          setEditorOpen(false);
+          onAskDeleteDay(iso);
+        }}
+        onError={(msg) => onToast(msg, true)}
+      />
     </div>
   );
 };

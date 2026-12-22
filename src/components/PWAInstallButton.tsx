@@ -6,11 +6,18 @@ import { InstallGuide } from './InstallGuide';
 
 interface PWAInstallButtonProps {
   variant?: 'compact' | 'full';
+  /** On phones shows only the icon, to leave room for what sits next to it. */
+  iconOnlyOnPhone?: boolean;
 }
 
-export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'compact' }) => {
+export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
+  variant = 'compact',
+  iconOnlyOnPhone = false,
+}) => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showGuide, setShowGuide] = useState(false);
+
+  const labelClass = iconOnlyOnPhone ? 'max-sm:sr-only' : '';
 
   if (isInstalled) {
     if (variant === 'full') {
@@ -39,7 +46,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
         }
       >
         <Download className="h-4 w-4 shrink-0" />
-        <span>Installa App</span>
+        <span className={labelClass}>Installa App</span>
       </button>
     );
   }
@@ -57,7 +64,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
           }
         >
           <Smartphone className="h-4 w-4 shrink-0 text-blue-400" />
-          <span>{isIOS ? 'Aggiungi a Home' : 'Guida Installazione'}</span>
+          <span className={labelClass}>{isIOS ? 'Aggiungi a Home' : 'Guida Installazione'}</span>
         </button>
 
         {/* Portal: inside the header it would stack below the bottom navigation */}

@@ -64,6 +64,20 @@ export default defineConfig(() => {
           globIgnores: ['**/assets/aistudio/**'],
           runtimeCaching: [
             {
+              // Google profile picture, so it also shows offline
+              urlPattern: /^https:\/\/lh3\.googleusercontent\.com\/.*/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'google-avatar-cache',
+                expiration: {
+                  maxEntries: 5,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
               options: {

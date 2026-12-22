@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="it" class="dark">
+<html lang="it" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -10,6 +10,20 @@
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#090c13" />
+    <script>
+      // Theme before the first paint, or a light app would flash dark. Same key as src/theme.ts.
+      (function () {
+        var choice = null;
+        try {
+          choice = localStorage.getItem('htracker_theme');
+        } catch (e) {}
+        var dark =
+          choice === 'scuro' ||
+          (choice !== 'chiaro' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        if (!dark) document.querySelector('meta[name="theme-color"]').content = '#f3f5f9';
+      })();
+    </script>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <!-- Not black-translucent: with it iOS 26+ draws its own blur over the first ~110px of the
@@ -23,7 +37,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&display=swap" rel="stylesheet" />
   </head>
-  <body class="bg-app text-slate-200 antialiased selection:bg-blue-500/30">
+  <body class="bg-app text-ink-2 antialiased selection:bg-brand/30">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

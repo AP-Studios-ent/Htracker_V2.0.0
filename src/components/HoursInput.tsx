@@ -89,12 +89,12 @@ export const HoursInput: React.FC<HoursInputProps> = ({ id, value, onChange }) =
 
   const parsed = parseFloat(value);
   const inputCls =
-    'w-full h-12 rounded-xl bg-app border border-line px-3.5 text-base font-num text-white focus:border-blue-500 focus:outline-none';
+    'w-full h-12 rounded-xl bg-app border border-line px-3.5 text-base font-num text-ink focus:border-brand focus:outline-none';
 
   return (
     <div>
       <div className="flex items-center justify-between gap-3 mb-2">
-        <label htmlFor={id} className="text-xs font-medium text-slate-400">
+        <label htmlFor={id} className="text-xs font-medium text-muted">
           Ore lavorate
         </label>
         <div role="tablist" aria-label="Modalità inserimento ore" className="inline-flex rounded-lg bg-app border border-line p-0.5">
@@ -114,7 +114,7 @@ export const HoursInput: React.FC<HoursInputProps> = ({ id, value, onChange }) =
                 aria-selected={active}
                 onClick={() => switchMode(opt.id)}
                 className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
-                  active ? 'bg-surface-3 text-white' : 'text-slate-400 hover:text-slate-200'
+                  active ? 'bg-surface-3 text-ink' : 'text-muted hover:text-ink-2'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -147,8 +147,8 @@ export const HoursInput: React.FC<HoursInputProps> = ({ id, value, onChange }) =
                 onClick={() => onChange(String(v))}
                 className={`h-10 rounded-lg text-sm font-num font-semibold border transition-colors cursor-pointer ${
                   parsed === v
-                    ? 'bg-blue-600 border-blue-500 text-white'
-                    : 'bg-surface-2 border-line text-slate-300 hover:text-white hover:border-line-strong'
+                    ? 'bg-brand-fill border-brand text-on-fill'
+                    : 'bg-surface-2 border-line text-ink-2 hover:text-ink hover:border-line-strong'
                 }`}
               >
                 {fmtH(v)}
@@ -160,7 +160,7 @@ export const HoursInput: React.FC<HoursInputProps> = ({ id, value, onChange }) =
         <div className="space-y-2">
           <div className="grid grid-cols-2 gap-2">
             <div className="min-w-0">
-              <label htmlFor={id} className="block text-[11px] text-slate-500 mb-1">
+              <label htmlFor={id} className="block text-[11px] text-faint mb-1">
                 Entrata
               </label>
               <input
@@ -169,22 +169,22 @@ export const HoursInput: React.FC<HoursInputProps> = ({ id, value, onChange }) =
                 step={300}
                 value={range.entrata}
                 onChange={(e) => updateRange({ entrata: e.target.value })}
-                className={`${inputCls} [color-scheme:dark]`}
+                className={`${inputCls}`}
               />
             </div>
             <div className="min-w-0">
-              <label className="block text-[11px] text-slate-500 mb-1">Uscita</label>
+              <label className="block text-[11px] text-faint mb-1">Uscita</label>
               <input
                 type="time"
                 step={300}
                 value={range.uscita}
                 onChange={(e) => updateRange({ uscita: e.target.value })}
-                className={`${inputCls} [color-scheme:dark]`}
+                className={`${inputCls}`}
               />
             </div>
           </div>
           <div>
-            <div className="text-[11px] text-slate-500 mb-1">Pausa</div>
+            <div className="text-[11px] text-faint mb-1">Pausa</div>
             <div className="grid grid-cols-6 gap-1.5">
               {PAUSE_OPTIONS.map((p) => (
                 <button
@@ -194,8 +194,8 @@ export const HoursInput: React.FC<HoursInputProps> = ({ id, value, onChange }) =
                   onClick={() => updateRange({ pausa: p })}
                   className={`h-10 rounded-lg text-xs font-num font-semibold border transition-colors cursor-pointer ${
                     range.pausa === p
-                      ? 'bg-blue-600 border-blue-500 text-white'
-                      : 'bg-surface-2 border-line text-slate-300 hover:text-white'
+                      ? 'bg-brand-fill border-brand text-on-fill'
+                      : 'bg-surface-2 border-line text-ink-2 hover:text-ink'
                   }`}
                 >
                   {p === 0 ? 'No' : p < 60 ? `${p}'` : `${fmtH(p / 60)}h`}
@@ -203,13 +203,13 @@ export const HoursInput: React.FC<HoursInputProps> = ({ id, value, onChange }) =
               ))}
             </div>
           </div>
-          <div className="flex items-center justify-between rounded-xl bg-blue-500/10 border border-blue-500/20 px-3.5 py-2.5">
-            <span className="text-xs text-slate-300">
+          <div className="flex items-center justify-between rounded-xl bg-brand/10 border border-brand/20 px-3.5 py-2.5">
+            <span className="text-xs text-ink-2">
               {Number.isFinite(parsed) && parsed !== computed
                 ? 'Ore salvate (cambia gli orari per ricalcolare)'
                 : 'Totale calcolato'}
             </span>
-            <span className="font-num text-base font-bold text-white">
+            <span className="font-num text-base font-bold text-ink">
               {Number.isFinite(parsed) ? `${fmtH(parsed)} h` : '—'}
             </span>
           </div>

@@ -38,18 +38,18 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-dvh bg-app text-slate-100 flex items-center justify-center p-6">
+        <div className="min-h-dvh bg-app text-ink flex items-center justify-center p-6">
           <div className="w-full max-w-md rounded-2xl bg-surface border border-line p-7 text-center">
-            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-red-500/15 text-red-400">
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-danger/15 text-danger">
               <AlertTriangle className="h-6 w-6" />
             </div>
-            <h2 className="font-display text-xl font-bold text-white mb-2">
+            <h2 className="font-display text-xl font-bold text-ink mb-2">
               Errore di sincronizzazione
             </h2>
-            <p className="text-sm text-slate-400 leading-relaxed mb-6">{this.state.message}</p>
+            <p className="text-sm text-muted leading-relaxed mb-6">{this.state.message}</p>
             <button
               onClick={() => window.location.reload()}
-              className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-500 transition-colors cursor-pointer"
+              className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-brand-fill px-5 py-2.5 text-sm font-semibold text-on-fill hover:bg-brand-fill-hover transition-colors cursor-pointer"
             >
               <RotateCcw className="h-4 w-4" />
               Ricarica applicazione

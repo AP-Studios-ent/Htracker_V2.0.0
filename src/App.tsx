@@ -5,9 +5,10 @@ import {
   BookOpen,
   CalendarPlus,
   Download,
+  Info,
   LayoutDashboard,
-  Settings,
   Upload,
+  UserRound,
   WifiOff,
 } from 'lucide-react';
 import { useHTrackerData, type RateChangeScope } from './firebase/useHTrackerData';
@@ -51,7 +52,7 @@ import {
 interface ToastState {
   id: number;
   msg: string;
-  isErr: boolean;
+  kind: 'ok' | 'info' | 'err';
 }
 
 interface ConfirmDialogState {
@@ -67,14 +68,14 @@ function withOutcome(msg: string, outcome: SaveOutcome | undefined): string {
   return outcome === 'locale' ? `${msg}, da sincronizzare` : msg;
 }
 
-const CONFETTI_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#06b6d4', '#a855f7'];
+const CONFETTI_COLORS = ['--color-brand-mark', '--color-money-mark', '--color-extra-mark', '--color-ferie-mark', '--color-trasferta-mark'];
 
 const NAV_ITEMS: { id: AppTab; label: string; shortLabel: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'dashboard', label: 'Dashboard', shortLabel: 'Dash', icon: LayoutDashboard },
   { id: 'add', label: 'Aggiungi', shortLabel: 'Aggiungi', icon: CalendarPlus },
   { id: 'diary', label: 'Diario Ore', shortLabel: 'Diario', icon: BookOpen },
   { id: 'annual', label: 'Annuale', shortLabel: 'Annuale', icon: BarChart3 },
-  { id: 'settings', label: 'Impostazioni', shortLabel: 'Profilo', icon: Settings },
+  { id: 'settings', label: 'Profilo', shortLabel: 'Profilo', icon: UserRound },
 ];
 
 export default function App() {
@@ -114,6 +115,7 @@ export default function App() {
 
   const now = useMemo(() => new Date(), []);
   const [activeTab, setActiveTab] = useState<AppTab>('dashboard');
+  const [pageFrom, setPageFrom] = useState('0px');
   const [curYear, setCurYear] = useState(now.getFullYear());
   const [curMonth, setCurMonth] = useState(now.getMonth() + 1);
   const [annualYear, setAnnualYear] = useState(now.getFullYear());
@@ -136,10 +138,12 @@ export default function App() {
     { id: number; left: number; delay: number; color: string; size: number }[]
   >([]);
 
-  const showToast = useCallback((msg: string, isErr = false) => {
+  const showToast = useCallback((msg: string, isErr = false, isInfo = false) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     const id = Date.now();
-    setToast({ id, msg, isErr });
+    setToast({ id, msg, kind: isErr ? 'err' : isInfo ? 'info' : 'ok' });
+    // A light tap where the device supports it (Android)
+    if (!isErr && !isInfo) navigator.vibrate?.(12);
     toastTimerRef.current = setTimeout(() => {
       setToast((prev) => (prev?.id === id ? null : prev));
     }, 3400);
@@ -214,7 +218,7 @@ export default function App() {
       id: Date.now() + i,
       left: 5 + Math.random() * 90,
       delay: Math.random() * 0.45,
-      color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+      color: `var(${CONFETTI_COLORS[i % CONFETTI_COLORS.length]})`,
       size: 6 + Math.floor(Math.random() * 6),
     }));
     setConfettiPieces(pieces);
@@ -255,15 +259,28 @@ export default function App() {
     setCurMonth(d.getMonth() + 1);
   }, []);
 
-  const handleGoAddDate = useCallback((iso: string) => {
-    setAddInitialDate(iso);
-    setActiveTab('add');
-  }, []);
+  const handleSwitchTab = useCallback(
+    (tab: AppTab) => {
+      if (tab === activeTab) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      // The new page comes in from the side where its tab is
+      const order = (id: AppTab) => NAV_ITEMS.findIndex((item) => item.id === id);
+      setPageFrom(order(tab) > order(activeTab) ? '28px' : '-28px');
+      setActiveTab(tab);
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    },
+    [activeTab]
+  );
 
-  const handleSwitchTab = useCallback((tab: AppTab) => {
-    setActiveTab(tab);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  const handleGoAddDate = useCallback(
+    (iso: string) => {
+      setAddInitialDate(iso);
+      handleSwitchTab('add');
+    },
+    [handleSwitchTab]
+  );
 
   // CRUD wrappers with clean user feedback
   const handleQuickLogToday = useCallback(
@@ -411,9 +428,10 @@ export default function App() {
     async (next: UserSettings, scope?: RateChangeScope) => {
       try {
         const outcome = await saveSettings(next, scope);
-        showToast(withOutcome('Impostazioni salvate nel profilo', outcome));
+        showToast(withOutcome('Profilo aggiornato', outcome));
       } catch {
         showToast('Errore durante il salvataggio delle impostazioni', true);
+        throw new Error('settings-failed');
       }
     },
     [saveSettings, showToast]
@@ -561,17 +579,17 @@ export default function App() {
   // 1. Initial auth / data splash screen
   if (!authReady || (user && dataLoading)) {
     return (
-      <div className="min-h-dvh bg-app text-slate-100 flex flex-col items-center justify-center p-6">
+      <div className="min-h-dvh bg-app text-ink flex flex-col items-center justify-center p-6">
         <div className="rounded-[24px] p-3 bg-surface border border-line shadow-2xl mb-4">
           <BrandLogo size={68} />
         </div>
-        <div className="font-display text-2xl font-extrabold tracking-tight text-white">
-          h<span className="text-blue-500">Tracker</span>
+        <div className="font-display text-2xl font-extrabold tracking-tight text-ink">
+          h<span className="text-brand">Tracker</span>
         </div>
         <div className="mt-4 h-1.5 w-36 rounded-full bg-surface-2 overflow-hidden">
-          <div className="h-full w-1/2 rounded-full bg-blue-500 animate-pulse" />
+          <div className="h-full w-1/2 rounded-full bg-brand-fill animate-pulse" />
         </div>
-        <p className="mt-3 text-xs text-slate-400">
+        <p className="mt-3 text-xs text-muted">
           {!authReady ? 'Verifica sessione Google…' : 'Sincronizzazione dati cloud…'}
         </p>
       </div>
@@ -587,16 +605,16 @@ export default function App() {
 
   // 3. Authenticated multi-user app shell
   return (
-    <div className="min-h-dvh bg-app text-slate-100 flex">
+    <div className="min-h-dvh bg-app text-ink flex">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 lg:left-0 lg:w-64 bg-panel border-r border-line z-30 pt-safe">
         <div className="flex items-center gap-3 px-5 h-16 border-b border-line">
           <BrandLogo size={34} />
           <div>
-            <div className="font-display text-lg font-extrabold tracking-tight text-white leading-none">
-              h<span className="text-blue-500">Tracker</span>
+            <div className="font-display text-lg font-extrabold tracking-tight text-ink leading-none">
+              h<span className="text-brand">Tracker</span>
             </div>
-            <div className="text-[10px] font-num text-slate-500 mt-0.5">{APP_VERSION}</div>
+            <div className="text-[10px] font-num text-faint mt-0.5">{APP_VERSION}</div>
           </div>
         </div>
 
@@ -611,8 +629,8 @@ export default function App() {
                 onClick={() => handleSwitchTab(item.id)}
                 className={`w-full min-h-[44px] flex items-center gap-3 px-3.5 rounded-xl text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
                   active
-                    ? 'bg-blue-600/15 text-blue-400 border border-blue-500/30'
-                    : 'text-slate-400 hover:text-white hover:bg-white/[0.04] border border-transparent'
+                    ? 'bg-brand/15 text-brand border border-brand/30'
+                    : 'text-muted hover:text-ink hover:bg-ink/[0.04] border border-transparent'
                 }`}
               >
                 <Icon className="h-4.5 w-4.5 shrink-0" />
@@ -622,23 +640,23 @@ export default function App() {
           })}
 
           <div className="pt-4 mt-4 border-t border-line space-y-1.5">
-            <div className="px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
+            <div className="px-3 text-[10px] font-semibold uppercase tracking-wider text-faint mb-1">
               Strumenti Dati
             </div>
             <button
               type="button"
               onClick={openManualImport}
-              className="w-full min-h-[40px] flex items-center gap-3 px-3.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-white/[0.04] transition-colors cursor-pointer"
+              className="w-full min-h-[40px] flex items-center gap-3 px-3.5 rounded-xl text-xs font-medium text-ink-2 hover:text-ink hover:bg-ink/[0.04] transition-colors cursor-pointer"
             >
-              <Upload className="h-4 w-4 text-emerald-400 shrink-0" />
+              <Upload className="h-4 w-4 text-brand shrink-0" />
               <span>Importa CSV / JSON</span>
             </button>
             <button
               type="button"
               onClick={() => setExportModalOpen(true)}
-              className="w-full min-h-[40px] flex items-center gap-3 px-3.5 rounded-xl text-xs font-medium text-slate-300 hover:text-white hover:bg-white/[0.04] transition-colors cursor-pointer"
+              className="w-full min-h-[40px] flex items-center gap-3 px-3.5 rounded-xl text-xs font-medium text-ink-2 hover:text-ink hover:bg-ink/[0.04] transition-colors cursor-pointer"
             >
-              <Download className="h-4 w-4 text-blue-400 shrink-0" />
+              <Download className="h-4 w-4 text-brand shrink-0" />
               <span>Esporta PDF / Backup</span>
             </button>
           </div>
@@ -652,7 +670,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => handleSwitchTab('settings')}
-            className="w-full flex items-center gap-3 p-2 rounded-xl hover:bg-white/[0.04] transition-colors text-left cursor-pointer"
+            className="w-full flex items-center gap-3 p-2 rounded-xl hover:bg-ink/[0.04] transition-colors text-left cursor-pointer"
           >
             {user.photoURL ? (
               <img
@@ -662,15 +680,15 @@ export default function App() {
                 className="h-9 w-9 rounded-full object-cover border border-line shrink-0"
               />
             ) : (
-              <div className="h-9 w-9 rounded-full bg-gradient-to-br from-blue-600 to-cyan-500 flex items-center justify-center font-display text-xs font-extrabold text-white shrink-0">
+              <div className="h-9 w-9 rounded-full bg-gradient-to-br from-brand-mark to-brand-fill flex items-center justify-center font-display text-xs font-extrabold text-on-fill shrink-0">
                 {initials}
               </div>
             )}
             <div className="min-w-0">
-              <div className="text-xs font-semibold text-white truncate">
+              <div className="text-xs font-semibold text-ink truncate">
                 {settings.nome_utente || user.displayName || 'Utente'}
               </div>
-              <div className="text-[11px] text-slate-400 truncate">{user.email}</div>
+              <div className="text-[11px] text-muted truncate">{user.email}</div>
             </div>
           </button>
         </div>
@@ -690,8 +708,8 @@ export default function App() {
               className="flex items-center gap-2.5 cursor-pointer"
             >
               <BrandLogo size={30} />
-              <span className="font-display text-lg font-extrabold tracking-tight text-white">
-                h<span className="text-blue-500">Tracker</span>
+              <span className="font-display text-lg font-extrabold tracking-tight text-ink">
+                h<span className="text-brand">Tracker</span>
               </span>
             </button>
 
@@ -701,7 +719,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => handleSwitchTab('settings')}
-                aria-label="Impostazioni profilo"
+                aria-label="Profilo"
                 className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full cursor-pointer"
               >
                 {user.photoURL ? (
@@ -712,7 +730,7 @@ export default function App() {
                     className="h-8 w-8 rounded-full object-cover border border-line"
                   />
                 ) : (
-                  <div className="h-8 w-8 rounded-full bg-gradient-to-br from-blue-600 to-cyan-500 flex items-center justify-center font-display text-xs font-extrabold text-white">
+                  <div className="h-8 w-8 rounded-full bg-gradient-to-br from-brand-mark to-brand-fill flex items-center justify-center font-display text-xs font-extrabold text-on-fill">
                     {initials}
                   </div>
                 )}
@@ -721,7 +739,7 @@ export default function App() {
           </header>
 
           {!isOnline && (
-            <div className="bg-amber-500/15 border-b border-amber-500/30 px-4 py-2 text-xs text-amber-200 flex items-center justify-center gap-2">
+            <div className="bg-surface-3 border-b border-line-strong px-4 py-2 text-xs text-ink flex items-center justify-center gap-2">
               <WifiOff className="h-3.5 w-3.5 shrink-0" />
               <span>Sei offline. Le modifiche restano su questo dispositivo fino al ritorno della rete.</span>
             </div>
@@ -730,14 +748,14 @@ export default function App() {
           {isOnline && loadError && (
             <div
               role="alert"
-              className="bg-red-500/15 border-b border-red-500/30 px-4 py-1 text-xs text-red-200 flex items-center justify-center gap-3"
+              className="bg-danger/15 border-b border-danger/30 px-4 py-1 text-xs text-danger flex items-center justify-center gap-3"
             >
               <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
               <span>I dati mostrati potrebbero non essere aggiornati. {loadError}</span>
               <button
                 type="button"
                 onClick={retryLoad}
-                className="min-h-[44px] px-2 shrink-0 font-semibold text-white underline underline-offset-2 cursor-pointer"
+                className="min-h-[44px] px-2 shrink-0 font-semibold text-ink underline underline-offset-2 cursor-pointer"
               >
                 Riprova
               </button>
@@ -746,8 +764,12 @@ export default function App() {
         </div>
 
         {/* Active View */}
-        <main className="flex-1 w-full px-safe pb-nav">
-          <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pt-5">
+        <main className="flex-1 w-full px-safe pb-nav overflow-x-clip">
+          <div
+            key={activeTab}
+            className="page-in w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pt-5"
+            style={{ '--page-from': pageFrom } as React.CSSProperties}
+          >
           {activeTab === 'dashboard' && (
             <DashboardView
               giorni={giorni}
@@ -825,7 +847,15 @@ export default function App() {
           aria-label="Navigazione mobile"
           className="app-bar lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-app border-t border-line pb-safe px-safe"
         >
-          <div className="grid grid-cols-5 h-16 max-w-lg mx-auto px-1">
+          <div className="relative grid grid-cols-5 h-16 max-w-lg mx-auto">
+            {/* Slides under the icon of the open tab */}
+            <span
+              aria-hidden="true"
+              className="absolute left-0 top-2 w-1/5 h-8 flex justify-center transition-transform duration-300 ease-[cubic-bezier(0.2,0.9,0.25,1)] motion-reduce:transition-none"
+              style={{ transform: `translateX(${NAV_ITEMS.findIndex((i) => i.id === activeTab) * 100}%)` }}
+            >
+              <span className="h-8 w-14 rounded-full bg-brand/15" />
+            </span>
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
@@ -834,8 +864,9 @@ export default function App() {
                   key={item.id}
                   type="button"
                   onClick={() => handleSwitchTab(item.id)}
-                  className={`flex flex-col items-center justify-center gap-1 min-h-[44px] transition-colors cursor-pointer ${
-                    active ? 'text-blue-400' : 'text-slate-500 hover:text-slate-300'
+                  aria-current={active ? 'page' : undefined}
+                  className={`relative flex flex-col items-center justify-center gap-1.5 min-h-[44px] transition-colors cursor-pointer ${
+                    active ? 'text-brand' : 'text-muted hover:text-ink-2'
                   }`}
                 >
                   <Icon className="h-5 w-5" />
@@ -905,16 +936,34 @@ export default function App() {
 
       {/* Toast Notification */}
       {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className={`top-toast fixed left-1/2 -translate-x-1/2 z-[70] px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-semibold shadow-2xl border backdrop-blur-md max-w-[90vw] text-center ${
-            toast.isErr
-              ? 'bg-red-950/90 border-red-500/50 text-red-200'
-              : 'bg-surface/95 border-emerald-500/40 text-emerald-300'
-          }`}
-        >
-          {toast.msg}
+        <div className="top-toast pointer-events-none fixed inset-x-0 z-[70] flex justify-center px-4">
+          <div
+            key={toast.id}
+            role="status"
+            aria-live="polite"
+            className={`toast-in flex items-center gap-2.5 rounded-2xl border bg-surface py-2.5 pl-3 pr-4 text-sm font-semibold text-ink shadow-xl ${
+              toast.kind === 'err' ? 'border-danger/50' : 'border-line-strong'
+            }`}
+          >
+            {toast.kind === 'ok' && (
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-fill text-on-fill">
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" aria-hidden="true">
+                  <path
+                    d="M5 12.5l4.5 4.5L19 7.5"
+                    pathLength={1}
+                    className="draw-check"
+                    stroke="currentColor"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </span>
+            )}
+            {toast.kind === 'err' && <AlertTriangle className="h-5 w-5 shrink-0 text-danger" aria-hidden="true" />}
+            {toast.kind === 'info' && <Info className="h-5 w-5 shrink-0 text-brand" aria-hidden="true" />}
+            <span>{toast.msg}</span>
+          </div>
         </div>
       )}
 

@@ -104,10 +104,10 @@ export const DiaryView: React.FC<DiaryViewProps> = ({ giorni, settings, onOpenEd
     <div className="space-y-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-extrabold text-white">
-            Diario <span className="text-blue-500">Presenze</span>
+          <h1 className="font-display text-2xl font-extrabold text-ink">
+            Diario presenze
           </h1>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-muted mt-1">
             Cerca, filtra e modifica qualsiasi giornata registrata
           </p>
         </div>
@@ -116,7 +116,7 @@ export const DiaryView: React.FC<DiaryViewProps> = ({ giorni, settings, onOpenEd
           <button
             type="button"
             onClick={resetFilters}
-            className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-blue-600/15 hover:bg-blue-600/25 border border-blue-500/30 text-blue-400 text-xs font-semibold px-3 py-1.5 cursor-pointer whitespace-nowrap shrink-0"
+            className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl bg-brand/15 hover:bg-brand/25 border border-brand/30 text-brand text-xs font-semibold px-3 py-1.5 cursor-pointer whitespace-nowrap shrink-0"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             <span>Reset ({activeFiltersCount})</span>
@@ -145,8 +145,8 @@ export const DiaryView: React.FC<DiaryViewProps> = ({ giorni, settings, onOpenEd
               }}
               className={`min-h-[36px] px-3.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
                 typeFilter === f.id
-                  ? 'bg-blue-600 border-blue-500 text-white'
-                  : 'bg-surface border-line text-slate-300 hover:text-white'
+                  ? 'bg-brand-fill border-brand text-on-fill'
+                  : 'bg-surface border-line text-ink-2 hover:text-ink'
               }`}
             >
               {f.label}
@@ -163,8 +163,8 @@ export const DiaryView: React.FC<DiaryViewProps> = ({ giorni, settings, onOpenEd
             }}
             className={`min-h-[34px] px-3 rounded-xl text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
               monthFilter === 'all'
-                ? 'bg-surface-2 border-blue-500/50 text-blue-300'
-                : 'bg-surface border-line text-slate-400 hover:text-slate-200'
+                ? 'bg-surface-2 border-brand/50 text-brand'
+                : 'bg-surface border-line text-muted hover:text-ink-2'
             }`}
           >
             Tutti i Mesi
@@ -179,8 +179,8 @@ export const DiaryView: React.FC<DiaryViewProps> = ({ giorni, settings, onOpenEd
               }}
               className={`min-h-[34px] px-3 rounded-xl text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
                 monthFilter === m.key
-                  ? 'bg-surface-2 border-blue-500/50 text-blue-300'
-                  : 'bg-surface border-line text-slate-400 hover:text-slate-200'
+                  ? 'bg-surface-2 border-brand/50 text-brand'
+                  : 'bg-surface border-line text-muted hover:text-ink-2'
               }`}
             >
               {MONTHS_SHORT_IT[m.m - 1]} {m.y}
@@ -189,7 +189,7 @@ export const DiaryView: React.FC<DiaryViewProps> = ({ giorni, settings, onOpenEd
         </div>
 
         <div className="relative">
-          <Search className="h-4 w-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="h-4 w-4 text-faint absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={search}
@@ -198,27 +198,27 @@ export const DiaryView: React.FC<DiaryViewProps> = ({ giorni, settings, onOpenEd
               setPage(1);
             }}
             placeholder="Cerca per nota o data (es. 2026-06)…"
-            className="w-full min-h-[44px] rounded-xl bg-surface border border-line pl-10 pr-4 text-sm text-white placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
+            className="w-full min-h-[44px] rounded-xl bg-surface border border-line pl-10 pr-4 text-sm text-ink placeholder:text-faint focus:border-brand focus:outline-none"
           />
         </div>
       </div>
 
       {/* Live Filtered Summary */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-slate-400">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-muted">
         <div>
-          <strong className="font-num text-white">{filteredList.length}</strong>{' '}
+          <strong className="font-num text-ink">{filteredList.length}</strong>{' '}
           {filteredList.length === 1 ? 'giorno' : 'giorni'} trovati
         </div>
         <div className="flex items-center gap-2 font-num">
           <span>{fmtHours(filteredSummary.totalHours)}h tot.</span>
-          <span aria-hidden="true" className="text-slate-600">
+          <span aria-hidden="true" className="text-faint">
             ·
           </span>
-          <span className="text-amber-400">+{fmtHours(filteredSummary.totalExtra)}h extra</span>
-          <span aria-hidden="true" className="text-slate-600">
+          <span className="text-extra">+{fmtHours(filteredSummary.totalExtra)}h extra</span>
+          <span aria-hidden="true" className="text-faint">
             ·
           </span>
-          <span className="text-emerald-400 font-bold">€ {fmtEur(filteredSummary.totalEur)}</span>
+          <span className="text-money font-bold">€ {fmtEur(filteredSummary.totalEur)}</span>
         </div>
       </div>
 
@@ -229,7 +229,7 @@ export const DiaryView: React.FC<DiaryViewProps> = ({ giorni, settings, onOpenEd
             <DayRow key={g.id} giorno={g} settings={settings} onClick={onOpenEdit} />
           ))
         ) : (
-          <div className="py-12 text-center text-sm text-slate-400">
+          <div className="py-12 text-center text-sm text-muted">
             Nessuna giornata trovata con i filtri selezionati.
           </div>
         )}
@@ -242,18 +242,18 @@ export const DiaryView: React.FC<DiaryViewProps> = ({ giorni, settings, onOpenEd
             type="button"
             disabled={safePage <= 1}
             onClick={() => setPage(safePage - 1)}
-            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl bg-surface border border-line text-slate-200 disabled:opacity-40 cursor-pointer"
+            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl bg-surface border border-line text-ink-2 disabled:opacity-40 cursor-pointer"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
-          <span className="text-xs font-num text-slate-300 px-2">
+          <span className="text-xs font-num text-ink-2 px-2">
             Pagina {safePage} di {totalPages}
           </span>
           <button
             type="button"
             disabled={safePage >= totalPages}
             onClick={() => setPage(safePage + 1)}
-            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl bg-surface border border-line text-slate-200 disabled:opacity-40 cursor-pointer"
+            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl bg-surface border border-line text-ink-2 disabled:opacity-40 cursor-pointer"
           >
             <ChevronRight className="h-4 w-4" />
           </button>

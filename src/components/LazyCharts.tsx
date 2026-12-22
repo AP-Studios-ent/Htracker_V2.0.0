@@ -1,4 +1,5 @@
 import React, { lazy, Suspense } from 'react';
+import { useTheme } from '../theme';
 
 // Chart.js weighs ~190 KB: load it after the first paint instead of with the app shell.
 const load = () => import('./Charts');
@@ -20,11 +21,15 @@ const ChartSkeleton: React.FC = () => (
 );
 
 function withSuspense<P extends object>(Component: React.ComponentType<P>): React.FC<P> {
-  const Wrapped: React.FC<P> = (props) => (
-    <Suspense fallback={<ChartSkeleton />}>
-      <Component {...props} />
-    </Suspense>
-  );
+  const Wrapped: React.FC<P> = (props) => {
+    // A canvas does not follow the CSS: with a new theme the chart is drawn again from scratch
+    const theme = useTheme();
+    return (
+      <Suspense fallback={<ChartSkeleton />}>
+        <Component key={theme} {...props} />
+      </Suspense>
+    );
+  };
   return Wrapped;
 }
 

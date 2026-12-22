@@ -9,9 +9,9 @@ import {
   Share2,
   Trash2,
   Upload,
-  X,
 } from 'lucide-react';
 import { HoursInput } from './HoursInput';
+import { Sheet } from './Sheet';
 import type { RateChangeScope } from '../firebase/useHTrackerData';
 import type {
   Giorno,
@@ -42,58 +42,6 @@ import {
 } from '../utils/exporter';
 import { parseImportFileContent } from '../utils/importer';
 
-// ─── Reusable Modal Shell ───
-interface ModalShellProps {
-  open: boolean;
-  onClose: () => void;
-  title: string;
-  children: React.ReactNode;
-}
-
-const ModalShell: React.FC<ModalShellProps> = ({ open, onClose, title, children }) => {
-  useEffect(() => {
-    if (!open) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      document.body.style.overflow = prev;
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [open, onClose]);
-
-  if (!open) return null;
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-md sm:p-4"
-      onClick={onClose}
-    >
-      <div
-        className="w-full sm:max-w-md sheet-safe overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-surface border-t sm:border border-line px-6 pt-6 shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="sm:hidden w-10 h-1 rounded-full bg-white/20 mx-auto mb-4" />
-        <div className="flex items-center justify-between mb-5">
-          <h3 className="font-display text-xl font-bold text-white">{title}</h3>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Chiudi finestra"
-            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-slate-400 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-        {children}
-      </div>
-    </div>
-  );
-};
-
 // ─── Confirm Dialog ───
 interface ConfirmModalProps {
   open: boolean;
@@ -113,43 +61,31 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   danger = true,
   onConfirm,
   onCancel,
-}) => {
-  if (!open) return null;
-  return (
-    <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 backdrop-blur-md p-overlay"
-      onClick={onCancel}
-    >
-      <div
-        className="w-full max-w-sm rounded-3xl bg-surface border border-line p-6 shadow-2xl text-center"
-        onClick={(e) => e.stopPropagation()}
+}) => (
+  <Sheet open={open} onClose={onCancel} title={title} dialog>
+    <p className="text-sm text-muted leading-relaxed mb-6">{message}</p>
+    <div className="flex gap-3">
+      <button
+        type="button"
+        onClick={onCancel}
+        className="flex-1 min-h-[48px] rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-sm font-semibold text-ink-2 transition-colors cursor-pointer"
       >
-        <h3 className="font-display text-lg font-bold text-white mb-2">{title}</h3>
-        <p className="text-sm text-slate-400 leading-relaxed mb-6">{message}</p>
-        <div className="flex gap-3">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="flex-1 min-h-[44px] rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-sm font-semibold text-slate-200 transition-colors cursor-pointer"
-          >
-            Annulla
-          </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            className={`flex-1 min-h-[44px] rounded-xl text-sm font-semibold text-white transition-colors cursor-pointer ${
-              danger
-                ? 'bg-red-600 hover:bg-red-500'
-                : 'bg-blue-600 hover:bg-blue-500'
-            }`}
-          >
-            {confirmLabel}
-          </button>
-        </div>
-      </div>
+        Annulla
+      </button>
+      <button
+        type="button"
+        onClick={onConfirm}
+        className={`flex-1 min-h-[48px] rounded-xl text-sm font-semibold text-on-fill transition-colors cursor-pointer ${
+          danger
+            ? 'bg-danger-fill hover:bg-danger-fill-hover'
+            : 'bg-brand-fill hover:bg-brand-fill-hover'
+        }`}
+      >
+        {confirmLabel}
+      </button>
     </div>
-  );
-};
+  </Sheet>
+);
 
 // ─── Edit Day Modal ───
 interface EditDayModalProps {
@@ -185,7 +121,14 @@ export const EditDayModal: React.FC<EditDayModalProps> = ({
     setNote(giorno.note || '');
   }, [giorno]);
 
-  if (!giorno) return null;
+  // Same element as below, only closed: the panel keeps its last content while it slides away
+  if (!giorno) {
+    return (
+      <Sheet open={false} onClose={onClose} title="Gestione Giorno">
+        {null}
+      </Sheet>
+    );
+  }
 
   const parsedOre = parseFloat(ore) || 0;
   const isSabato = data ? new Date(`${data}T12:00:00`).getDay() === 6 : false;
@@ -221,20 +164,20 @@ export const EditDayModal: React.FC<EditDayModalProps> = ({
   };
 
   return (
-    <ModalShell open={Boolean(giorno)} onClose={onClose} title="Gestione Giorno">
+    <Sheet open={Boolean(giorno)} onClose={onClose} title="Gestione Giorno">
       <div className="space-y-4">
         <div>
-          <label className="block text-xs font-medium text-slate-400 mb-1.5">Data</label>
+          <label className="block text-xs font-medium text-muted mb-1.5">Data</label>
           <input
             type="date"
             value={data}
             onChange={(e) => setData(e.target.value)}
-            className="w-full min-h-[46px] rounded-xl bg-app border border-line px-3.5 text-sm text-white focus:border-blue-500 focus:outline-none"
+            className="w-full min-h-[46px] rounded-xl bg-app border border-line px-3.5 text-sm text-ink focus:border-brand focus:outline-none"
           />
         </div>
 
         <div className="flex items-center justify-between py-2 border-b border-line">
-          <span className="text-sm font-medium text-slate-200">Giorno di Ferie</span>
+          <span className="text-sm font-medium text-ink-2">Giorno di Ferie</span>
           <button
             type="button"
             role="switch"
@@ -248,7 +191,7 @@ export const EditDayModal: React.FC<EditDayModalProps> = ({
               }
             }}
             className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors cursor-pointer ${
-              isFerie ? 'bg-cyan-500' : 'bg-surface-2 border border-line'
+              isFerie ? 'bg-ferie-fill' : 'bg-track'
             }`}
           >
             <span
@@ -264,14 +207,14 @@ export const EditDayModal: React.FC<EditDayModalProps> = ({
             <HoursInput id="edit-hours-input" value={ore} onChange={setOre} />
 
             <div className="flex items-center justify-between py-2 border-b border-line">
-              <span className="text-sm font-medium text-slate-200">Trasferta</span>
+              <span className="text-sm font-medium text-ink-2">Trasferta</span>
               <button
                 type="button"
                 role="switch"
                 aria-checked={isTrasferta}
                 onClick={() => setIsTrasferta(!isTrasferta)}
                 className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors cursor-pointer ${
-                  isTrasferta ? 'bg-blue-600' : 'bg-surface-2 border border-line'
+                  isTrasferta ? 'bg-trasferta-fill' : 'bg-track'
                 }`}
               >
                 <span
@@ -284,13 +227,13 @@ export const EditDayModal: React.FC<EditDayModalProps> = ({
 
             {isTrasferta && (
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1.5">
+                <label className="block text-xs font-medium text-muted mb-1.5">
                   Destinazione Trasferta
                 </label>
                 <select
                   value={tariffa || 'italia'}
                   onChange={(e) => setTariffa(e.target.value as TariffaTrasferta)}
-                  className="w-full min-h-[46px] rounded-xl bg-app border border-line px-3.5 text-sm text-white focus:border-blue-500 focus:outline-none"
+                  className="w-full min-h-[46px] rounded-xl bg-app border border-line px-3.5 text-sm text-ink focus:border-brand focus:outline-none"
                 >
                   <option value="italia">Italia (€{settings.trasferta_italia})</option>
                   <option value="europa">Europa (€{settings.trasferta_europa})</option>
@@ -302,23 +245,23 @@ export const EditDayModal: React.FC<EditDayModalProps> = ({
         )}
 
         <div>
-          <label className="block text-xs font-medium text-slate-400 mb-1.5">Note</label>
+          <label className="block text-xs font-medium text-muted mb-1.5">Note</label>
           <textarea
             rows={2}
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder="Es. cantiere, lavoro da remoto…"
-            className="w-full rounded-xl bg-app border border-line p-3.5 text-sm text-white focus:border-blue-500 focus:outline-none resize-none"
+            className="w-full rounded-xl bg-app border border-line p-3.5 text-sm text-ink focus:border-brand focus:outline-none resize-none"
           />
         </div>
 
         {/* Live calculation summary */}
         <div className="rounded-xl bg-app border border-line px-4 py-3 flex items-center justify-between text-xs">
-          <span className="text-slate-400">
-            Ord. <strong className="font-num text-blue-400">{fmtHours(calc.ordinarie)}h</strong> · Extra{' '}
-            <strong className="font-num text-amber-400">{fmtHours(calc.straordinarie)}h</strong>
+          <span className="text-muted">
+            Ord. <strong className="font-num text-ord">{fmtHours(calc.ordinarie)}h</strong> · Extra{' '}
+            <strong className="font-num text-extra">{fmtHours(calc.straordinarie)}h</strong>
           </span>
-          <span className="font-num font-bold text-emerald-400">€ {fmtEur(estPay)}</span>
+          <span className="font-num font-bold text-money">€ {fmtEur(estPay)}</span>
         </div>
 
         <div className="flex gap-2.5 pt-2">
@@ -326,7 +269,7 @@ export const EditDayModal: React.FC<EditDayModalProps> = ({
             type="button"
             onClick={handleSave}
             disabled={saving}
-            className="flex-[2] min-h-[46px] rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm transition-colors cursor-pointer disabled:opacity-60"
+            className="flex-[2] min-h-[46px] rounded-xl bg-brand-fill hover:bg-brand-fill-hover text-on-fill font-semibold text-sm transition-colors cursor-pointer disabled:opacity-60"
           >
             {saving ? 'Salvataggio…' : 'Salva Modifiche'}
           </button>
@@ -334,13 +277,13 @@ export const EditDayModal: React.FC<EditDayModalProps> = ({
             type="button"
             onClick={() => onDelete(giorno.data)}
             aria-label="Elimina giorno"
-            className="min-h-[46px] px-4 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-400 flex items-center justify-center transition-colors cursor-pointer"
+            className="min-h-[46px] px-4 rounded-xl bg-danger/15 hover:bg-danger/25 border border-danger/30 text-danger flex items-center justify-center transition-colors cursor-pointer"
           >
             <Trash2 className="h-5 w-5" />
           </button>
         </div>
       </div>
-    </ModalShell>
+    </Sheet>
   );
 };
 
@@ -388,20 +331,20 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   };
 
   return (
-    <ModalShell open={open} onClose={onClose} title={isEdit ? 'Modifica Pagamento' : 'Registra Pagamento'}>
+    <Sheet open={open} onClose={onClose} title={isEdit ? 'Modifica Pagamento' : 'Registra Pagamento'}>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="block text-xs font-medium text-slate-400 mb-1.5">Data Pagamento</label>
+          <label className="block text-xs font-medium text-muted mb-1.5">Data Pagamento</label>
           <input
             type="date"
             required
             value={data}
             onChange={(e) => setData(e.target.value)}
-            className="w-full min-h-[46px] rounded-xl bg-app border border-line px-3.5 text-sm text-white focus:border-blue-500 focus:outline-none"
+            className="w-full min-h-[46px] rounded-xl bg-app border border-line px-3.5 text-sm text-ink focus:border-brand focus:outline-none"
           />
         </div>
         <div>
-          <label className="block text-xs font-medium text-slate-400 mb-1.5">Importo (€)</label>
+          <label className="block text-xs font-medium text-muted mb-1.5">Importo (€)</label>
           <input
             type="number"
             step="0.01"
@@ -410,25 +353,25 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             placeholder="150.00"
             value={importo}
             onChange={(e) => setImporto(e.target.value)}
-            className="w-full min-h-[46px] rounded-xl bg-app border border-line px-3.5 text-base font-num text-white focus:border-blue-500 focus:outline-none"
+            className="w-full min-h-[46px] rounded-xl bg-app border border-line px-3.5 text-base font-num text-ink focus:border-brand focus:outline-none"
           />
         </div>
         <div>
-          <label className="block text-xs font-medium text-slate-400 mb-1.5">Note</label>
+          <label className="block text-xs font-medium text-muted mb-1.5">Note</label>
           <input
             type="text"
             maxLength={300}
             placeholder="Es. bonifico luglio"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            className="w-full min-h-[46px] rounded-xl bg-app border border-line px-3.5 text-sm text-white focus:border-blue-500 focus:outline-none"
+            className="w-full min-h-[46px] rounded-xl bg-app border border-line px-3.5 text-sm text-ink focus:border-brand focus:outline-none"
           />
         </div>
         <div className="flex gap-2.5 pt-2">
           <button
             type="submit"
             disabled={saving}
-            className="flex-1 min-h-[46px] rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition-colors cursor-pointer disabled:opacity-60"
+            className="flex-1 min-h-[46px] rounded-xl bg-brand-fill hover:bg-brand-fill-hover text-on-fill font-semibold text-sm transition-colors cursor-pointer disabled:opacity-60"
           >
             {isEdit
               ? saving
@@ -441,13 +384,13 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 min-h-[46px] rounded-xl bg-surface-2 hover:bg-surface-3 text-slate-200 font-semibold text-sm transition-colors cursor-pointer"
+            className="flex-1 min-h-[46px] rounded-xl bg-surface-2 hover:bg-surface-3 text-ink-2 font-semibold text-sm transition-colors cursor-pointer"
           >
             Annulla
           </button>
         </div>
       </form>
-    </ModalShell>
+    </Sheet>
   );
 };
 
@@ -530,10 +473,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   };
 
   return (
-    <ModalShell open={open} onClose={onClose} title="Esporta Report e Backup">
+    <Sheet open={open} onClose={onClose} title="Esporta Report e Backup">
       <div className="space-y-4">
         <div>
-          <label className="block text-xs font-medium text-slate-400 mb-1.5">Formato file</label>
+          <label className="block text-xs font-medium text-muted mb-1.5">Formato file</label>
           <div className="grid grid-cols-3 gap-2">
             {(
               [
@@ -551,8 +494,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   onClick={() => setFormat(opt.id)}
                   className={`min-h-[64px] flex flex-col items-center justify-center gap-1 rounded-xl border p-2.5 text-xs font-semibold transition-colors cursor-pointer ${
                     active
-                      ? 'bg-blue-600/20 border-blue-500 text-white'
-                      : 'bg-app border-line text-slate-400 hover:text-slate-200'
+                      ? 'bg-brand/20 border-brand text-ink'
+                      : 'bg-app border-line text-muted hover:text-ink-2'
                   }`}
                 >
                   <Icon className="h-4 w-4" />
@@ -566,13 +509,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
         {format !== 'json' && (
           <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1.5">
+            <label className="block text-xs font-medium text-muted mb-1.5">
               Periodo da includere
             </label>
             <select
               value={periodo}
               onChange={(e) => setPeriodo(e.target.value as ExportPeriod)}
-              className="w-full min-h-[46px] rounded-xl bg-app border border-line px-3.5 text-sm text-white focus:border-blue-500 focus:outline-none"
+              className="w-full min-h-[46px] rounded-xl bg-app border border-line px-3.5 text-sm text-ink focus:border-brand focus:outline-none"
             >
               <option value="current">Mese visualizzato</option>
               <option value="last">Mese precedente</option>
@@ -583,9 +526,9 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         )}
 
         {format === 'json' && (
-          <p className="text-xs text-slate-400 bg-app border border-line rounded-xl p-3.5 leading-relaxed">
-            Il backup JSON include tutti i <strong className="text-white">{giorni.length} giorni</strong>,{' '}
-            <strong className="text-white">{pagamenti.length} pagamenti</strong>, tariffe e obiettivi
+          <p className="text-xs text-muted bg-app border border-line rounded-xl p-3.5 leading-relaxed">
+            Il backup JSON include tutti i <strong className="text-ink">{giorni.length} giorni</strong>,{' '}
+            <strong className="text-ink">{pagamenti.length} pagamenti</strong>, tariffe e obiettivi
             mensili, pronto per essere re-importato in qualsiasi momento.
           </p>
         )}
@@ -595,7 +538,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             type="button"
             disabled={busy}
             onClick={() => handleExport(false)}
-            className="w-full min-h-[46px] flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm transition-colors cursor-pointer disabled:opacity-60"
+            className="w-full min-h-[46px] flex items-center justify-center gap-2 rounded-xl bg-brand-fill hover:bg-brand-fill-hover text-on-fill font-semibold text-sm transition-colors cursor-pointer disabled:opacity-60"
           >
             <Download className="h-4 w-4" />
             <span>{busy ? 'Generazione…' : 'Genera e Scarica'}</span>
@@ -606,15 +549,15 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               type="button"
               disabled={busy}
               onClick={() => handleExport(true)}
-              className="w-full min-h-[44px] flex items-center justify-center gap-2 rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-slate-200 font-semibold text-sm transition-colors cursor-pointer disabled:opacity-60"
+              className="w-full min-h-[44px] flex items-center justify-center gap-2 rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-ink-2 font-semibold text-sm transition-colors cursor-pointer disabled:opacity-60"
             >
-              <Share2 className="h-4 w-4 text-blue-400" />
+              <Share2 className="h-4 w-4 text-brand" />
               <span>Condividi / Invia via Email</span>
             </button>
           )}
         </div>
       </div>
-    </ModalShell>
+    </Sheet>
   );
 };
 
@@ -715,26 +658,26 @@ export const ImportModal: React.FC<ImportModalProps> = ({
   const hasGoals = Boolean(parsed?.obiettivi && parsed.obiettivi.length === 12);
 
   return (
-    <ModalShell
+    <Sheet
       open={open}
       onClose={welcomeMode && onSkipWelcome ? onSkipWelcome : onClose}
       title={welcomeMode ? 'Benvenuto nel nuovo hTracker' : 'Importa Dati Esistenti'}
     >
       <div className="space-y-4">
         {welcomeMode ? (
-          <div className="rounded-2xl bg-gradient-to-br from-blue-600/15 to-emerald-500/10 border border-blue-500/25 p-3.5 text-xs text-slate-300 leading-relaxed">
-            Hai scaricato <code className="text-emerald-300 font-semibold">hTracker_migrazione.csv</code>{' '}
+          <div className="rounded-2xl bg-brand/10 border border-brand/25 p-3.5 text-xs text-ink-2 leading-relaxed">
+            Hai scaricato <code className="text-ink font-semibold">hTracker_migrazione.csv</code>{' '}
             dalla vecchia app? Selezionalo qui sotto per trasferire in un attimo{' '}
-            <strong className="text-white">giorni, pagamenti, tariffe e obiettivi mensili</strong> nel
+            <strong className="text-ink">giorni, pagamenti, tariffe e obiettivi mensili</strong> nel
             tuo account cloud.
           </div>
         ) : (
-          <p className="text-xs text-slate-400 leading-relaxed">
-            Carica <code className="text-emerald-400 font-semibold">hTracker_migrazione.csv</code>{' '}
+          <p className="text-xs text-muted leading-relaxed">
+            Carica <code className="text-ink font-semibold">hTracker_migrazione.csv</code>{' '}
             (migrazione completa dalla vecchia app), un CSV di Google Sheets (
-            <code className="text-blue-400">giorni</code> o{' '}
-            <code className="text-blue-400">pagamenti</code>) oppure un backup{' '}
-            <strong className="text-slate-200">.JSON</strong>.
+            <code className="text-brand">giorni</code> o{' '}
+            <code className="text-brand">pagamenti</code>) oppure un backup{' '}
+            <strong className="text-ink-2">.JSON</strong>.
           </p>
         )}
 
@@ -744,7 +687,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
             type="button"
             onClick={() => setPasteMode(false)}
             className={`min-h-[38px] rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-              !pasteMode ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
+              !pasteMode ? 'bg-brand-fill text-on-fill' : 'text-muted hover:text-ink'
             }`}
           >
             Carica File
@@ -753,7 +696,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
             type="button"
             onClick={() => setPasteMode(true)}
             className={`min-h-[38px] rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-              pasteMode ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
+              pasteMode ? 'bg-brand-fill text-on-fill' : 'text-muted hover:text-ink'
             }`}
           >
             Incolla CSV / JSON
@@ -780,17 +723,17 @@ export const ImportModal: React.FC<ImportModalProps> = ({
               onDrop={handleDrop}
               className={`w-full min-h-[120px] rounded-2xl border-2 border-dashed flex flex-col items-center justify-center gap-2 p-4 text-center transition-colors cursor-pointer ${
                 dragging
-                  ? 'border-emerald-400 bg-emerald-500/10'
-                  : 'border-line hover:border-blue-500/60 bg-app/60'
+                  ? 'border-brand bg-brand/10'
+                  : 'border-line hover:border-brand/60 bg-app/60'
               }`}
             >
-              <div className="h-10 w-10 rounded-xl bg-blue-500/15 text-blue-400 flex items-center justify-center">
+              <div className="h-10 w-10 rounded-xl bg-brand/15 text-brand flex items-center justify-center">
                 <Upload className="h-5 w-5" />
               </div>
-              <span className="text-sm font-semibold text-white">
+              <span className="text-sm font-semibold text-ink">
                 {fileName || 'Seleziona hTracker_migrazione.csv'}
               </span>
-              <span className="text-[11px] text-slate-400">
+              <span className="text-[11px] text-muted">
                 Tocca per scegliere il file o trascinalo qui (CSV / JSON)
               </span>
             </button>
@@ -802,13 +745,13 @@ export const ImportModal: React.FC<ImportModalProps> = ({
               value={rawText}
               onChange={(e) => setRawText(e.target.value)}
               placeholder="Incolla qui il contenuto di hTracker_migrazione.csv o di un backup JSON…"
-              className="w-full rounded-xl bg-app border border-line p-3 text-xs font-num text-slate-200 focus:border-blue-500 focus:outline-none resize-none"
+              className="w-full rounded-xl bg-app border border-line p-3 text-xs font-num text-ink-2 focus:border-brand focus:outline-none resize-none"
             />
             <button
               type="button"
               onClick={() => analyzeContent(rawText, 'Testo incollato')}
               disabled={!rawText.trim()}
-              className="w-full min-h-[42px] rounded-xl bg-surface-2 hover:bg-surface-3 text-xs font-semibold text-white transition-colors cursor-pointer disabled:opacity-50"
+              className="w-full min-h-[42px] rounded-xl bg-surface-2 hover:bg-surface-3 text-xs font-semibold text-ink transition-colors cursor-pointer disabled:opacity-50"
             >
               Analizza Dati
             </button>
@@ -816,16 +759,16 @@ export const ImportModal: React.FC<ImportModalProps> = ({
         )}
 
         {error && (
-          <div className="flex items-start gap-2.5 rounded-xl bg-red-500/10 border border-red-500/30 p-3.5 text-xs text-red-300">
+          <div className="flex items-start gap-2.5 rounded-xl bg-danger/10 border border-danger/30 p-3.5 text-xs text-danger">
             <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
             <span>{error}</span>
           </div>
         )}
 
         {parsed && (
-          <div className="rounded-2xl bg-app border border-emerald-500/35 p-4 space-y-3">
+          <div className="rounded-2xl bg-app border border-brand/35 p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-sm font-semibold text-emerald-400">
+              <div className="flex items-center gap-2 text-sm font-semibold text-brand">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <span>
                   {parsed.kind === 'migrazione_csv'
@@ -838,40 +781,40 @@ export const ImportModal: React.FC<ImportModalProps> = ({
             <div className="grid grid-cols-2 gap-3 text-xs">
               {parsed.giorni.length > 0 && (
                 <div className="rounded-xl bg-surface border border-line p-2.5">
-                  <div className="text-slate-400">Giorni</div>
-                  <div className="font-num text-base font-bold text-white mt-0.5">
+                  <div className="text-muted">Giorni</div>
+                  <div className="font-num text-base font-bold text-ink mt-0.5">
                     {parsed.giorni.length}
                   </div>
                 </div>
               )}
               {parsed.pagamenti.length > 0 && (
                 <div className="rounded-xl bg-surface border border-line p-2.5">
-                  <div className="text-slate-400">Pagamenti</div>
-                  <div className="font-num text-base font-bold text-emerald-400 mt-0.5">
+                  <div className="text-muted">Pagamenti</div>
+                  <div className="font-num text-base font-bold text-ink mt-0.5">
                     {parsed.pagamenti.length}
                   </div>
                 </div>
               )}
               {settingsCount > 0 && (
                 <div className="rounded-xl bg-surface border border-line p-2.5">
-                  <div className="text-slate-400">Impostazioni</div>
-                  <div className="text-xs font-semibold text-blue-400 mt-1">
+                  <div className="text-muted">Impostazioni</div>
+                  <div className="text-xs font-semibold text-ink mt-1">
                     {settingsCount} parametri
                   </div>
                 </div>
               )}
               {hasGoals && (
                 <div className="rounded-xl bg-surface border border-line p-2.5">
-                  <div className="text-slate-400">Obiettivi</div>
-                  <div className="text-xs font-semibold text-amber-400 mt-1">
+                  <div className="text-muted">Obiettivi</div>
+                  <div className="text-xs font-semibold text-ink mt-1">
                     12 mesi inclusi
                   </div>
                 </div>
               )}
               {parsed.dateRange && (
                 <div className="col-span-2 pt-1">
-                  <div className="text-slate-400">Periodo coperto</div>
-                  <div className="font-num text-xs font-semibold text-slate-200 mt-0.5">
+                  <div className="text-muted">Periodo coperto</div>
+                  <div className="font-num text-xs font-semibold text-ink-2 mt-0.5">
                     {formatItalianDate(parsed.dateRange.min)} →{' '}
                     {formatItalianDate(parsed.dateRange.max)}
                   </div>
@@ -882,7 +825,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
             {parsed.warnings.length > 0 && (
               <div className="space-y-1.5 pt-2 border-t border-line">
                 {parsed.warnings.map((w, i) => (
-                  <p key={i} className="text-[11px] text-amber-300/90 leading-relaxed">
+                  <p key={i} className="text-[11px] text-extra leading-relaxed">
                     • {w}
                   </p>
                 ))}
@@ -891,7 +834,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
 
             {progress && (
               <div className="space-y-1.5">
-                <div className="flex justify-between text-[11px] text-slate-300 font-num">
+                <div className="flex justify-between text-[11px] text-ink-2 font-num">
                   <span>Sincronizzazione Firestore…</span>
                   <span>
                     {progress.done}/{progress.total}
@@ -899,7 +842,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
                 </div>
                 <div className="h-2 rounded-full bg-surface-2 overflow-hidden">
                   <div
-                    className="h-full bg-emerald-500 transition-all duration-200"
+                    className="h-full bg-brand-fill transition-all duration-200"
                     style={{
                       width: `${Math.round((progress.done / Math.max(1, progress.total)) * 100)}%`,
                     }}
@@ -912,7 +855,7 @@ export const ImportModal: React.FC<ImportModalProps> = ({
               type="button"
               disabled={importing}
               onClick={handleConfirmImport}
-              className="w-full min-h-[46px] rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition-colors cursor-pointer disabled:opacity-60"
+              className="w-full min-h-[46px] rounded-xl bg-brand-fill hover:bg-brand-fill-hover text-on-fill font-semibold text-sm transition-colors cursor-pointer disabled:opacity-60"
             >
               {importing
                 ? 'Trasferimento dati nel Cloud…'
@@ -927,13 +870,13 @@ export const ImportModal: React.FC<ImportModalProps> = ({
           <button
             type="button"
             onClick={onSkipWelcome}
-            className="w-full min-h-[42px] rounded-xl text-xs font-medium text-slate-400 hover:text-white hover:bg-white/[0.04] transition-colors cursor-pointer"
+            className="w-full min-h-[42px] rounded-xl text-xs font-medium text-muted hover:text-ink hover:bg-ink/[0.04] transition-colors cursor-pointer"
           >
-            Inizia da zero (potrai sempre importare dalle Impostazioni)
+            Inizia da zero (potrai sempre importare dal Profilo)
           </button>
         )}
       </div>
-    </ModalShell>
+    </Sheet>
   );
 };
 
@@ -976,15 +919,15 @@ export const RateScopeModal: React.FC<RateScopeModalProps> = ({
   ];
 
   return (
-    <ModalShell open={open} onClose={onCancel} title="Applica le nuove tariffe">
+    <Sheet open={open} onClose={onCancel} title="Applica le nuove tariffe">
       <div className="space-y-4">
         <ul className="rounded-xl bg-app border border-line divide-y divide-line text-sm">
           {changes.map((c) => (
             <li key={c.label} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-              <span className="text-slate-300">{c.label}</span>
-              <span className="font-num text-slate-400">
-                {c.from} <span className="text-slate-600">→</span>{' '}
-                <strong className="text-white">{c.to}</strong>
+              <span className="text-ink-2">{c.label}</span>
+              <span className="font-num text-muted">
+                {c.from} <span className="text-faint">→</span>{' '}
+                <strong className="text-ink">{c.to}</strong>
               </span>
             </li>
           ))}
@@ -1001,18 +944,18 @@ export const RateScopeModal: React.FC<RateScopeModalProps> = ({
                 aria-checked={active}
                 onClick={() => setMode(o.id)}
                 className={`w-full text-left rounded-xl border px-4 py-3 transition-colors cursor-pointer ${
-                  active ? 'border-blue-500 bg-blue-500/10' : 'border-line bg-app hover:border-line-strong'
+                  active ? 'border-brand bg-brand/10' : 'border-line bg-app hover:border-line-strong'
                 }`}
               >
                 <div className="flex items-center gap-2.5">
                   <span
                     className={`h-4 w-4 rounded-full border-2 shrink-0 ${
-                      active ? 'border-blue-500 bg-blue-500 shadow-[inset_0_0_0_2px_var(--color-app)]' : 'border-slate-500'
+                      active ? 'border-brand bg-brand-fill shadow-[inset_0_0_0_2px_var(--color-app)]' : 'border-faint'
                     }`}
                   />
-                  <span className="text-sm font-semibold text-white">{o.title}</span>
+                  <span className="text-sm font-semibold text-ink">{o.title}</span>
                 </div>
-                <p className="text-xs text-slate-400 mt-1 ml-6.5">{o.desc}</p>
+                <p className="text-xs text-muted mt-1 ml-6.5">{o.desc}</p>
               </button>
             );
           })}
@@ -1020,7 +963,7 @@ export const RateScopeModal: React.FC<RateScopeModalProps> = ({
 
         {mode === 'dal' && (
           <div>
-            <label htmlFor="rate-from-date" className="block text-xs font-medium text-slate-400 mb-1.5">
+            <label htmlFor="rate-from-date" className="block text-xs font-medium text-muted mb-1.5">
               Valide dal
             </label>
             <input
@@ -1028,7 +971,7 @@ export const RateScopeModal: React.FC<RateScopeModalProps> = ({
               type="date"
               value={dal}
               onChange={(e) => setDal(e.target.value)}
-              className="w-full h-12 rounded-xl bg-app border border-line px-3.5 text-sm text-white focus:border-blue-500 focus:outline-none"
+              className="w-full h-12 rounded-xl bg-app border border-line px-3.5 text-sm text-ink focus:border-brand focus:outline-none"
             />
           </div>
         )}
@@ -1037,7 +980,7 @@ export const RateScopeModal: React.FC<RateScopeModalProps> = ({
           <button
             type="button"
             onClick={onCancel}
-            className="flex-1 h-12 rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-sm font-semibold text-slate-200 transition-colors cursor-pointer"
+            className="flex-1 h-12 rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-sm font-semibold text-ink-2 transition-colors cursor-pointer"
           >
             Annulla
           </button>
@@ -1045,12 +988,12 @@ export const RateScopeModal: React.FC<RateScopeModalProps> = ({
             type="button"
             disabled={mode === 'dal' && dal.length !== 10}
             onClick={() => onConfirm(mode === 'dal' ? { mode: 'dal', dal } : { mode: 'retroattivo' })}
-            className="flex-1 h-12 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-semibold text-white transition-colors cursor-pointer disabled:opacity-50"
+            className="flex-1 h-12 rounded-xl bg-brand-fill hover:bg-brand-fill-hover text-sm font-semibold text-on-fill transition-colors cursor-pointer disabled:opacity-50"
           >
             Salva
           </button>
         </div>
       </div>
-    </ModalShell>
+    </Sheet>
   );
 };

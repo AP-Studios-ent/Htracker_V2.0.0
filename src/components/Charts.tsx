@@ -40,19 +40,38 @@ ChartJS.register(
 );
 
 // ─── Shared look ───
-const COLORS = {
-  ordinarie: '#3b82f6',
-  extra: '#d98a06',
-  ferie: '#0891b2',
-  guadagno: '#10b981',
-  trasferte: '#3b82f6',
-  precedente: '#64748b',
-  surface: '#121824', // same as --color-surface: draws the gap between stacked segments
-  grid: 'rgba(148, 163, 184, 0.08)',
-  tick: '#94a3b8',
-  text: '#e2e8f0',
-  today: '#60a5fa',
+// The colours are those of the CSS theme (index.css). They are read once per theme: when it changes,
+// LazyCharts mounts the charts again.
+const readColors = () => {
+  const css = getComputedStyle(document.documentElement);
+  const token = (name: string) => css.getPropertyValue(`--color-${name}`).trim();
+  return {
+    ordinarie: token('ord-mark'),
+    extra: token('extra-mark'),
+    ferie: token('ferie-mark'),
+    guadagno: token('money-mark'),
+    trasferte: token('trasferta-mark'),
+    precedente: token('ord-mark'),
+    surface: token('surface'), // draws the gap between stacked segments
+    grid: token('line'),
+    tick: token('muted'),
+    text: token('ink'),
+    refLine: token('faint'),
+    today: token('brand'),
+  };
 };
+
+let cached: { theme?: string; colors: ReturnType<typeof readColors> } | null = null;
+
+function palette() {
+  const { theme } = document.documentElement.dataset;
+  if (!cached || cached.theme !== theme) cached = { theme, colors: readColors() };
+  return cached.colors;
+}
+
+/** Same colour, more transparent (`alpha` from 0 to 1). The tokens used here are #rrggbb. */
+const fade = (hex: string, alpha: number) =>
+  `${hex}${Math.round(alpha * 255).toString(16).padStart(2, '0')}`;
 
 const FONT = 'Inter, sans-serif';
 const MAX_BAR = 24;
@@ -99,7 +118,7 @@ const refLinePlugin: Plugin = {
     ctx.save();
     ctx.beginPath();
     ctx.setLineDash([6, 4]);
-    ctx.strokeStyle = 'rgba(203, 213, 225, 0.6)';
+    ctx.strokeStyle = palette().refLine;
     ctx.lineWidth = 1.5;
     ctx.moveTo(chartArea.left, y);
     ctx.lineTo(chartArea.right, y);
@@ -117,7 +136,7 @@ const restDaysPlugin: Plugin = {
     if (!chartArea || !scales.x || count === 0) return;
     const slot = chartArea.width / count;
     ctx.save();
-    ctx.fillStyle = 'rgba(148, 163, 184, 0.07)';
+    ctx.fillStyle = fade(palette().tick, 0.09);
     (opts.indices ?? []).forEach((i) => {
       ctx.fillRect(chartArea.left + i * slot, chartArea.top, slot, chartArea.height);
     });
@@ -133,7 +152,7 @@ const barLabelsPlugin: Plugin = {
     if (!chartArea) return;
     ctx.save();
     ctx.textAlign = 'center';
-    ctx.fillStyle = COLORS.text;
+    ctx.fillStyle = palette().text;
     ctx.font = `600 11px ${FONT}`;
     (opts.labels ?? []).forEach((label, i) => {
       if (!label) return;
@@ -181,7 +200,7 @@ function createSelectionPlugin(onSelect: (index: number | null) => void): Plugin
       const isBar = (chart.config as { type?: ChartType }).type === 'bar';
       const width = isBar ? chartArea.width / (chart.data.labels?.length || 1) : 1;
       ctx.save();
-      ctx.fillStyle = isBar ? 'rgba(148, 163, 184, 0.16)' : 'rgba(203, 213, 225, 0.45)';
+      ctx.fillStyle = fade(palette().tick, isBar ? 0.18 : 0.5);
       ctx.fillRect(x - width / 2, chartArea.top, width, chartArea.height);
       ctx.restore();
     },
@@ -214,12 +233,12 @@ interface Reading {
 const Readout: React.FC<{ reading: Reading }> = ({ reading }) => (
   <div className="flex items-end justify-between gap-3 h-11 mb-3">
     <div className="min-w-0">
-      <div className="text-[11px] text-slate-400 truncate">{reading.title}</div>
-      <div className="text-xl font-bold text-white leading-tight tracking-tight whitespace-nowrap">
+      <div className="text-[11px] text-muted truncate">{reading.title}</div>
+      <div className="text-xl font-bold text-ink leading-tight tracking-tight whitespace-nowrap">
         {reading.value}
       </div>
     </div>
-    <div className="font-num text-[11px] leading-[1.45] text-slate-300 text-right min-w-0">
+    <div className="font-num text-[11px] leading-[1.45] text-ink-2 text-right min-w-0">
       {(reading.lines ?? []).map((line) => (
         <div key={line} className="truncate">
           {line}
@@ -236,7 +255,7 @@ interface LegendItem {
 }
 
 const ChartLegend: React.FC<{ items: LegendItem[] }> = ({ items }) => (
-  <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-slate-400">
+  <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-muted">
     {items.map(({ label, color, kind = 'dot' }) => (
       <span key={label} className="inline-flex items-center gap-1.5">
         {kind === 'dot' && (
@@ -245,7 +264,7 @@ const ChartLegend: React.FC<{ items: LegendItem[] }> = ({ items }) => (
         {kind === 'line' && (
           <span className="h-0.5 w-3.5 rounded-full" style={{ backgroundColor: color }} />
         )}
-        {kind === 'dash' && <span className="w-3.5 border-t-2 border-dashed border-slate-300/70" />}
+        {kind === 'dash' && <span className="w-3.5 border-t-2 border-dashed border-ink-2/60" />}
         {label}
       </span>
     ))}
@@ -268,9 +287,9 @@ const baseOptions = {
 const yAxis = (callback: (v: number | string) => string) => ({
   beginAtZero: true,
   border: { display: false },
-  grid: { color: COLORS.grid, drawTicks: false },
+  grid: { color: palette().grid, drawTicks: false },
   ticks: {
-    color: COLORS.tick,
+    color: palette().tick,
     font: { family: FONT, size: 10 },
     padding: 6,
     maxTicksLimit: 5,
@@ -309,7 +328,7 @@ function stackedDatasets(
       data: top.data,
       backgroundColor: top.color,
       hoverBackgroundColor: top.color,
-      borderColor: COLORS.surface,
+      borderColor: palette().surface,
       borderWidth: (c: ScriptableContext<'bar'>) => ({
         top: 0,
         left: 0,
@@ -353,9 +372,9 @@ function readDay(iso: string, g: Giorno | undefined, settings: UserSettings): Re
 
 function hoursLegend(settings: UserSettings, hasFerie: boolean): LegendItem[] {
   return [
-    { label: 'Ordinarie', color: COLORS.ordinarie },
-    { label: 'Extra', color: COLORS.extra },
-    ...(hasFerie ? [{ label: 'Ferie', color: COLORS.ferie }] : []),
+    { label: 'Ordinarie', color: palette().ordinarie },
+    { label: 'Extra', color: palette().extra },
+    ...(hasFerie ? [{ label: 'Ferie', color: palette().ferie }] : []),
     { label: `Soglia ${fmtHours(settings.ore_ordinarie)}h`, kind: 'dash' as const },
   ];
 }
@@ -399,9 +418,9 @@ export const RecentDaysChart: React.FC<RecentDaysChartProps> = ({ giorniByDate, 
         x: {
           stacked: true,
           grid: { display: false },
-          border: { color: COLORS.grid },
+          border: { color: palette().grid },
           ticks: {
-            color: (c) => (c.index === 6 ? COLORS.today : COLORS.tick),
+            color: (c) => (c.index === 6 ? palette().today : palette().tick),
             font: (c) => ({ family: FONT, size: 11, weight: c.index === 6 ? 'bold' : 'normal' }),
             maxRotation: 0,
             autoSkip: false,
@@ -430,9 +449,9 @@ export const RecentDaysChart: React.FC<RecentDaysChartProps> = ({ giorniByDate, 
           {
             label: 'Ordinarie',
             data: ord,
-            color: days.map((g) => (g?.is_ferie ? COLORS.ferie : COLORS.ordinarie)),
+            color: days.map((g) => (g?.is_ferie ? palette().ferie : palette().ordinarie)),
           },
-          { label: 'Extra', data: extra, color: COLORS.extra },
+          { label: 'Extra', data: extra, color: palette().extra },
           4,
           0.62
         ),
@@ -483,9 +502,9 @@ function todayInMonth(year: number, month: number): number {
 function dayAxis(today: number) {
   return {
     grid: { display: false },
-    border: { color: COLORS.grid },
+    border: { color: palette().grid },
     ticks: {
-      color: (c: { index: number }) => (c.index + 1 === today ? COLORS.today : COLORS.tick),
+      color: (c: { index: number }) => (c.index + 1 === today ? palette().today : palette().tick),
       font: (c: { index: number }) => ({
         family: FONT,
         size: 10,
@@ -550,9 +569,9 @@ export const MonthlyBarChart: React.FC<MonthlyBarChartProps> = ({
           {
             label: 'Ordinarie',
             data: split.map((s) => s.ordinarie),
-            color: days.map((g) => (g?.is_ferie ? COLORS.ferie : COLORS.ordinarie)),
+            color: days.map((g) => (g?.is_ferie ? palette().ferie : palette().ordinarie)),
           },
-          { label: 'Extra', data: extra, color: COLORS.extra },
+          { label: 'Extra', data: extra, color: palette().extra },
           3,
           0.74
         ),
@@ -616,8 +635,8 @@ const CumulativeChart: React.FC<CumulativeChartProps> = ({
       borderJoinStyle: 'round' as const,
       borderCapStyle: 'round' as const,
       pointHoverRadius: 5,
-      pointBorderColor: COLORS.surface,
-      pointHoverBorderColor: COLORS.surface,
+      pointBorderColor: palette().surface,
+      pointHoverBorderColor: palette().surface,
       pointBorderWidth: 2,
       pointHoverBorderWidth: 2,
     };
@@ -636,11 +655,11 @@ const CumulativeChart: React.FC<CumulativeChartProps> = ({
             ...line,
             label: currentLabel,
             data: current,
-            borderColor: COLORS.guadagno,
-            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+            borderColor: palette().guadagno,
+            backgroundColor: fade(palette().guadagno, 0.1),
             fill: 'origin' as const,
-            pointBackgroundColor: COLORS.guadagno,
-            pointHoverBackgroundColor: COLORS.guadagno,
+            pointBackgroundColor: palette().guadagno,
+            pointHoverBackgroundColor: palette().guadagno,
             pointRadius: (c: ScriptableContext<'line'>) => (c.dataIndex === last ? 5 : 0),
           },
           ...(hasPrevious
@@ -649,9 +668,9 @@ const CumulativeChart: React.FC<CumulativeChartProps> = ({
                   ...line,
                   label: previousLabel,
                   data: previous,
-                  borderColor: COLORS.precedente,
-                  pointBackgroundColor: COLORS.precedente,
-                  pointHoverBackgroundColor: COLORS.precedente,
+                  borderColor: palette().precedente,
+                  pointBackgroundColor: palette().precedente,
+                  pointHoverBackgroundColor: palette().precedente,
                   pointRadius: 0,
                 },
               ]
@@ -669,9 +688,9 @@ const CumulativeChart: React.FC<CumulativeChartProps> = ({
       </Plot>
       <ChartLegend
         items={[
-          { label: currentLabel, color: COLORS.guadagno, kind: 'line' },
+          { label: currentLabel, color: palette().guadagno, kind: 'line' },
           ...(hasPrevious
-            ? [{ label: previousLabel, color: COLORS.precedente, kind: 'line' as const }]
+            ? [{ label: previousLabel, color: palette().precedente, kind: 'line' as const }]
             : []),
           ...(goal > 0 ? [{ label: `Obiettivo € ${fmtEurShort(goal)}`, kind: 'dash' as const }] : []),
         ]}
@@ -799,6 +818,7 @@ interface DistributionDonutChartProps {
   ferieHours: number;
   /** Overtime share of the previous month (0-100), null when it has no hours. */
   prevExtraPct: number | null;
+  prevLabel: string;
 }
 
 const DONUT_OPTIONS: ChartOptions<'doughnut'> = {
@@ -814,15 +834,16 @@ export const DistributionDonutChart: React.FC<DistributionDonutChartProps> = ({
   extra,
   ferieHours,
   prevExtraPct,
+  prevLabel,
 }) => {
   const total = ordWork + extra + ferieHours;
   const pct = (v: number) => (total > 0 ? Math.round((v / total) * 100) : 0);
 
   const items = useMemo(
     () => [
-      { label: 'Ordinarie', val: ordWork, color: COLORS.ordinarie },
-      { label: 'Extra', val: extra, color: COLORS.extra },
-      ...(ferieHours > 0 ? [{ label: 'Ferie', val: ferieHours, color: COLORS.ferie }] : []),
+      { label: 'Ordinarie', val: ordWork, color: palette().ordinarie },
+      { label: 'Extra', val: extra, color: palette().extra },
+      ...(ferieHours > 0 ? [{ label: 'Ferie', val: ferieHours, color: palette().ferie }] : []),
     ],
     [ordWork, extra, ferieHours]
   );
@@ -835,7 +856,7 @@ export const DistributionDonutChart: React.FC<DistributionDonutChartProps> = ({
       datasets: [
         {
           data: empty ? [1] : shown.map((i) => i.val),
-          backgroundColor: empty ? ['rgba(148,163,184,0.12)'] : shown.map((i) => i.color),
+          backgroundColor: empty ? [fade(palette().tick, 0.15)] : shown.map((i) => i.color),
           borderWidth: 0,
           borderRadius: shown.length > 1 ? 4 : 0,
           spacing: shown.length > 1 ? 2 : 0,
@@ -853,35 +874,35 @@ export const DistributionDonutChart: React.FC<DistributionDonutChartProps> = ({
           aria-label={items.map((i) => `${i.label} ${fmtHours(i.val)}h, ${pct(i.val)}%`).join('; ')}
         />
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-          <span className="text-2xl font-bold text-white leading-none tracking-tight">
+          <span className="text-2xl font-bold text-ink leading-none tracking-tight">
             {total > 0 ? `${pct(extra)}%` : '—'}
           </span>
-          <span className="text-[11px] text-slate-400 mt-1">extra</span>
+          <span className="text-[11px] text-muted mt-1">extra</span>
         </div>
       </div>
 
       <div className="flex-1 basis-[150px] min-w-0 lg:max-w-sm text-xs">
         {items.map((item) => (
-          <div key={item.label} className="flex items-center gap-2 py-1.5 text-slate-300">
+          <div key={item.label} className="flex items-center gap-2 py-1.5 text-ink-2">
             <span
               className="h-2 w-2 rounded-full shrink-0"
               style={{ backgroundColor: item.color }}
             />
             <span className="truncate flex-1">{item.label}</span>
-            <span className="font-num font-semibold text-white">{fmtHours(item.val)}h</span>
-            <span className="font-num text-[11px] text-slate-400 w-8 text-right">
+            <span className="font-num font-semibold text-ink">{fmtHours(item.val)}h</span>
+            <span className="font-num text-[11px] text-muted w-8 text-right">
               {pct(item.val)}%
             </span>
           </div>
         ))}
-        <div className="flex items-center justify-between gap-2 mt-1.5 pt-2.5 border-t border-line text-slate-400">
+        <div className="flex items-center justify-between gap-2 mt-1.5 pt-2.5 border-t border-line text-muted">
           <span>Totale</span>
-          <span className="font-num font-semibold text-white">{fmtHours(total)}h</span>
+          <span className="font-num font-semibold text-ink">{fmtHours(total)}h</span>
         </div>
         {prevExtraPct !== null && (
-          <div className="flex items-center justify-between gap-2 pt-1.5 text-slate-400">
-            <span>Extra mese prec.</span>
-            <span className="font-num text-slate-300">{prevExtraPct}%</span>
+          <div className="flex items-center justify-between gap-2 pt-1.5 text-muted">
+            <span>Extra {prevLabel}</span>
+            <span className="font-num text-ink-2">{prevExtraPct}%</span>
           </div>
         )}
       </div>
@@ -923,9 +944,9 @@ type MonthTotals = ReturnType<typeof byMonth>;
 function monthAxis(currentMonth: number) {
   return {
     grid: { display: false },
-    border: { color: COLORS.grid },
+    border: { color: palette().grid },
     ticks: {
-      color: (c: { index: number }) => (c.index === currentMonth ? COLORS.today : COLORS.tick),
+      color: (c: { index: number }) => (c.index === currentMonth ? palette().today : palette().tick),
       font: (c: { index: number }) => ({
         family: FONT,
         size: 10,
@@ -1003,8 +1024,8 @@ const AnnualMonthlyBars: React.FC<AnnualPartProps> = ({ year, cur, prev }) => {
       data: {
         labels: MONTHS_SHORT_IT,
         datasets: stackedDatasets(
-          { label: 'Straordinari', data: cur.straordinari, color: COLORS.guadagno },
-          { label: 'Trasferte', data: cur.trasferte, color: COLORS.trasferte },
+          { label: 'Straordinari', data: cur.straordinari, color: palette().guadagno },
+          { label: 'Trasferte', data: cur.trasferte, color: palette().trasferte },
           4,
           0.66
         ),
@@ -1054,8 +1075,8 @@ const AnnualMonthlyBars: React.FC<AnnualPartProps> = ({ year, cur, prev }) => {
       </Plot>
       <ChartLegend
         items={[
-          { label: 'Straordinari', color: COLORS.guadagno },
-          { label: 'Trasferte', color: COLORS.trasferte },
+          { label: 'Straordinari', color: palette().guadagno },
+          { label: 'Trasferte', color: palette().trasferte },
           ...(avg > 0 ? [{ label: `Media € ${fmtEurShort(avg)}`, kind: 'dash' as const }] : []),
         ]}
       />

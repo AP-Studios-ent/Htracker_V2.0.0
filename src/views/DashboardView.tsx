@@ -2,7 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
+  Check,
   Download,
+  Pencil,
   Plane,
   Plus,
   Upload,
@@ -12,17 +14,21 @@ import type { Giorno, GiornoInput, TariffaTrasferta, UserSettings } from '../typ
 import {
   calcExtra,
   calculateBenchmark,
+  comparisonDay,
   computeMonth,
   DAYS_SHORT,
   fmtEur,
+  fmtEurShort,
   fmtHours,
   getMonday,
+  getMonthGiorni,
   getMoodMessage,
   getTrasfertaVal,
   ricavoExtra,
   getTodayISO,
   isFestivo,
   MONTHS_IT,
+  MONTHS_SHORT_IT,
   pad,
   toLocalISO,
 } from '../utils/calculations';
@@ -32,7 +38,11 @@ import {
   MonthlyEarningsChart,
   RecentDaysChart,
 } from '../components/LazyCharts';
+import { AnimatedNumber } from '../components/AnimatedNumber';
+import { Disclosure } from '../components/Disclosure';
 import { SegmentedToggle } from '../components/SegmentedToggle';
+import { Sheet } from '../components/Sheet';
+import { dayMarkClass } from '../utils/dayMark';
 
 interface DashboardViewProps {
   giorni: Giorno[];
@@ -81,7 +91,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [planSabNum, setPlanSabNum] = useState('1');
   const [quickBusy, setQuickBusy] = useState<number | null>(null);
 
-  const [monthChart, setMonthChart] = useState<'ore' | 'guadagno'>('ore');
+  const [monthChart, setMonthChart] = useState<'ore' | 'guadagno' | 'settimana'>('ore');
+  const [goalOpen, setGoalOpen] = useState(false);
 
   const debounceRef = useRef<number | null>(null);
 
@@ -103,15 +114,36 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     [giorni, curYear, curMonth, settings]
   );
 
-  const pm = useMemo(() => {
-    const prevY = curMonth === 1 ? curYear - 1 : curYear;
-    const prevM = curMonth === 1 ? 12 : curMonth - 1;
-    return computeMonth(giorni, prevY, prevM, settings);
-  }, [giorni, curYear, curMonth, settings]);
+  // Every comparison below stops at this same day, in this month and in the others
+  const upToDay = useMemo(
+    () => comparisonDay(giorni, curYear, curMonth, settings),
+    [giorni, curYear, curMonth, settings]
+  );
+  const curToDay = useMemo(
+    () => computeMonth(giorni, curYear, curMonth, settings, upToDay),
+    [giorni, curYear, curMonth, settings, upToDay]
+  );
+
+  const prevYear = curMonth === 1 ? curYear - 1 : curYear;
+  const prevMonth = curMonth === 1 ? 12 : curMonth - 1;
+  /** Previous month up to the same day. */
+  const pm = useMemo(
+    () => computeMonth(giorni, prevYear, prevMonth, settings, upToDay),
+    [giorni, prevYear, prevMonth, settings, upToDay]
+  );
+  const prevGiorni = useMemo(
+    () => getMonthGiorni(giorni, prevYear, prevMonth),
+    [giorni, prevYear, prevMonth]
+  );
+  const prevMonthDays = new Date(prevYear, prevMonth, 0).getDate();
+  const comparedDays =
+    upToDay < prevMonthDays ? (upToDay === 1 ? '1 ' : `1–${upToDay} `) : '';
+  const prevLabel = `${comparedDays}${MONTHS_IT[prevMonth - 1].toLowerCase()}`;
+  const prevLabelShort = `${comparedDays}${MONTHS_SHORT_IT[prevMonth - 1].toLowerCase()}`;
 
   const bench = useMemo(
-    () => calculateBenchmark(giorni, curYear, curMonth, settings, 12),
-    [giorni, curYear, curMonth, settings]
+    () => calculateBenchmark(giorni, curYear, curMonth, settings, upToDay),
+    [giorni, curYear, curMonth, settings, upToDay]
   );
 
   const mood = useMemo(
@@ -119,13 +151,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     [cur, pm, bench, curYear, curMonth]
   );
 
-  const benchDiff = cur.totale - bench.avgRicavi;
+  const benchDiff = cur.totale - bench.avgToDay;
   const benchBarWidth =
     bench.avgRicavi > 0 ? Math.min(100, Math.round((cur.totale / bench.avgRicavi) * 100)) : 0;
 
   const diffRicavi = cur.totale - pm.totale;
-  const diffExtra = cur.extra - pm.extra;
-  const diffOrd = cur.ord - pm.ord;
+  const diffExtra = curToDay.extra - pm.extra;
+  const diffOrd = curToDay.ord - pm.ord;
 
   // Same rule as computeMonth, so a day off on Saturday does not eat into the worked hours
   const ferieHours = cur.gg
@@ -147,45 +179,53 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const goalValue = parseFloat(goalDraft) || 0;
   const goalPct = goalValue > 0 ? Math.round((cur.totale / goalValue) * 100) : 0;
 
+  const trasferte = cur.gg.filter((g) => g.is_trasferta && !g.is_ferie).length;
+  const goalMissing = goalValue - cur.totale;
+  const isPastMonth = new Date(curYear, curMonth, 0, 23, 59) < todayDate;
+  let goalText = 'Nessun obiettivo per questo mese';
+  if (goalValue > 0) {
+    if (goalMissing > 0) {
+      goalText = `${isPastMonth ? 'Mancavano' : 'Mancano'} € ${fmtEur(goalMissing)}`;
+    } else {
+      goalText = goalMissing < 0 ? `Raggiunto, € ${fmtEur(-goalMissing)} in più` : 'Raggiunto';
+    }
+  }
+
   const signed = (n: number, fmt: (v: number) => string) => `${n >= 0 ? '+' : '−'}${fmt(Math.abs(n))}`;
-  const kpis: { label: string; value: string; sub: string; dot: string; subClass?: string }[] = [
+  const kpis: { label: string; value: string; sub: string; dot?: string }[] = [
     {
       label: 'Ore ordinarie',
       value: `${fmtHours(cur.ord)}h`,
-      sub: `${signed(diffOrd, fmtHours)}h vs prec.`,
-      dot: 'bg-blue-500',
-      subClass: diffOrd >= 0 ? 'text-emerald-400' : 'text-rose-400',
+      sub: `${signed(diffOrd, fmtHours)}h vs ${prevLabelShort}`,
+      dot: 'bg-ord-mark',
     },
     {
       label: 'Ore extra',
       value: `${fmtHours(cur.extra)}h`,
-      sub: `${signed(diffExtra, fmtHours)}h vs prec.`,
-      dot: 'bg-amber-400',
-      subClass: diffExtra >= 0 ? 'text-emerald-400' : 'text-rose-400',
+      sub: `${signed(diffExtra, fmtHours)}h vs ${prevLabelShort}`,
+      dot: 'bg-extra-mark',
     },
     {
       label: 'Straordinari',
       value: `€ ${fmtEur(cur.ricavi)}`,
       sub: `€ ${fmtEur(settings.tariffa_straordinario)}/ora`,
-      dot: 'bg-emerald-500',
+      dot: 'bg-money-mark',
     },
     {
       label: 'Trasferte',
       value: `€ ${fmtEur(cur.trasferta)}`,
-      sub: `${cur.gg.filter((g) => g.is_trasferta && !g.is_ferie).length} giorni`,
-      dot: 'bg-sky-400',
+      sub: trasferte === 1 ? '1 giorno' : `${trasferte} giorni`,
+      dot: 'bg-trasferta-mark',
     },
     {
       label: 'Giorni registrati',
       value: String(cur.giorniContati),
-      sub: cur.ferie > 0 ? `${cur.ferie} gg ferie` : 'Nessuna ferie',
-      dot: 'bg-slate-400',
+      sub: cur.ferie > 0 ? `di cui ${cur.ferie} di ferie` : 'Nessuna ferie',
     },
     {
       label: 'Media extra / giorno',
       value: cur.giorniContati > 0 ? `${fmtHours(cur.extra / cur.giorniContati)}h` : '—',
-      sub: `Media 12 mesi € ${fmtEur(bench.avgRicavi)}`,
-      dot: 'bg-violet-400',
+      sub: 'sui giorni registrati',
     },
   ];
 
@@ -361,13 +401,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     <div className="space-y-5">
       {/* First-time onboarding banner if no data yet */}
       {giorni.length === 0 && (
-        <div className="rounded-2xl bg-gradient-to-r from-blue-600/15 to-emerald-500/10 border border-blue-500/30 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="rounded-2xl bg-brand/10 border border-brand/30 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h2 className="font-display text-base font-bold text-white">
+            <h2 className="font-display text-base font-bold text-ink">
               Vieni dalla vecchia app hTracker?
             </h2>
-            <p className="text-xs text-slate-300 mt-1">
-              Carica <strong className="text-emerald-300">hTracker_migrazione.csv</strong> per
+            <p className="text-xs text-ink-2 mt-1">
+              Carica <strong className="text-ink">hTracker_migrazione.csv</strong> per
               importare insieme giorni, pagamenti, tariffe e obiettivi mensili in un click.
             </p>
           </div>
@@ -375,7 +415,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <button
               type="button"
               onClick={onOpenImport}
-              className="min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2 transition-colors cursor-pointer whitespace-nowrap"
+              className="min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-brand-fill hover:bg-brand-fill-hover text-on-fill text-xs font-semibold px-4 py-2 transition-colors cursor-pointer whitespace-nowrap"
             >
               <Upload className="h-4 w-4" />
               Importa Migrazione
@@ -383,7 +423,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <button
               type="button"
               onClick={() => onGoAddDate(todayIso)}
-              className="min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-slate-200 text-xs font-semibold px-4 py-2 transition-colors cursor-pointer whitespace-nowrap"
+              className="min-h-[42px] inline-flex items-center gap-2 rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-ink-2 text-xs font-semibold px-4 py-2 transition-colors cursor-pointer whitespace-nowrap"
             >
               <Plus className="h-4 w-4" />
               Registra Oggi
@@ -395,14 +435,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Header: greeting + month navigation + actions */}
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-xs text-slate-400 capitalize">
+          <div className="text-xs text-muted capitalize">
             {todayDate.toLocaleDateString('it-IT', {
               weekday: 'long',
               day: 'numeric',
               month: 'long',
             })}
           </div>
-          <h1 className="font-display text-2xl font-bold text-white truncate">
+          <h1 className="font-display text-2xl font-bold text-ink truncate">
             Ciao, {settings.nome_utente || 'Utente'}
           </h1>
         </div>
@@ -413,18 +453,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               type="button"
               onClick={() => onChangeMonth(-1)}
               aria-label="Mese precedente"
-              className="h-9 w-9 flex items-center justify-center rounded-lg text-slate-300 hover:bg-surface-2 hover:text-white transition-colors cursor-pointer shrink-0"
+              className="h-9 w-9 flex items-center justify-center rounded-lg text-ink-2 hover:bg-surface-2 hover:text-ink transition-colors cursor-pointer shrink-0"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <div className="flex-1 sm:flex-none sm:min-w-[150px] text-center text-sm font-semibold text-white truncate px-2">
+            <div className="flex-1 sm:flex-none sm:min-w-[150px] text-center text-sm font-semibold text-ink truncate px-2">
               {MONTHS_IT[curMonth - 1]} {curYear}
             </div>
             <button
               type="button"
               onClick={() => onChangeMonth(1)}
               aria-label="Mese successivo"
-              className="h-9 w-9 flex items-center justify-center rounded-lg text-slate-300 hover:bg-surface-2 hover:text-white transition-colors cursor-pointer shrink-0"
+              className="h-9 w-9 flex items-center justify-center rounded-lg text-ink-2 hover:bg-surface-2 hover:text-ink transition-colors cursor-pointer shrink-0"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -433,7 +473,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <button
               type="button"
               onClick={onJumpTodayMonth}
-              className="h-11 px-3.5 rounded-xl bg-surface border border-line text-slate-200 hover:bg-surface-2 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              className="h-11 px-3.5 rounded-xl bg-surface border border-line text-ink-2 hover:bg-surface-2 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
             >
               Oggi
             </button>
@@ -442,7 +482,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             type="button"
             onClick={onOpenExport}
             aria-label="Esporta"
-            className="h-11 inline-flex items-center justify-center gap-1.5 rounded-xl bg-surface border border-line text-slate-200 hover:bg-surface-2 text-xs font-semibold px-3.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="h-11 inline-flex items-center justify-center gap-1.5 rounded-xl bg-surface border border-line text-ink-2 hover:bg-surface-2 text-xs font-semibold px-3.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             <Download className="h-4 w-4 shrink-0" />
             <span className="hidden sm:inline">Esporta</span>
@@ -450,76 +490,69 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      {/* Hero: month earnings with goal progress + today's quick log */}
+      {/* The month in one card, then the day to register */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        <div className="lg:col-span-8 relative overflow-hidden rounded-2xl border border-emerald-500/20 bg-surface p-5 sm:p-6">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full bg-emerald-500/15 blur-3xl"
-          />
-          <div className="relative flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <div className="text-xs font-medium text-slate-400">
-                Guadagno extra · {MONTHS_IT[curMonth - 1]}
-              </div>
-              <div className="font-num text-4xl sm:text-5xl font-bold text-white mt-1.5">
-                € {fmtEur(cur.totale)}
-              </div>
-              <div className="mt-2 text-xs text-slate-400 flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span>
-                  Straordinari <strong className="font-num font-semibold text-slate-200">€ {fmtEur(cur.ricavi)}</strong>
-                </span>
-                <span>
-                  Trasferte <strong className="font-num font-semibold text-slate-200">€ {fmtEur(cur.trasferta)}</strong>
-                </span>
-              </div>
+        <section
+          aria-label={`Guadagno extra di ${MONTHS_IT[curMonth - 1]}`}
+          className="hero-card lg:col-span-8 rounded-3xl border border-line p-6 sm:p-7 flex flex-col justify-between gap-6"
+        >
+          <div>
+            <div className="text-sm font-medium text-muted">
+              Guadagno extra · {MONTHS_IT[curMonth - 1]}
             </div>
-            <div className="flex flex-col items-end gap-1.5 shrink-0">
-              <span
-                className={`font-num text-xs font-semibold rounded-full px-2.5 py-1 border ${
-                  diffRicavi >= 0
-                    ? 'text-emerald-300 bg-emerald-500/10 border-emerald-500/25'
-                    : 'text-rose-300 bg-rose-500/10 border-rose-500/25'
-                }`}
-                title="Differenza con il mese precedente"
-              >
-                {diffRicavi >= 0 ? '+' : '−'}€ {fmtEur(Math.abs(diffRicavi))}
-              </span>
-              <span className="text-[11px] text-slate-500">vs mese prec.</span>
+            <div className="font-num text-[2.75rem] sm:text-6xl leading-none font-bold text-ink mt-2.5 whitespace-nowrap">
+              <AnimatedNumber value={cur.totale} format={(n) => `€ ${fmtEur(n)}`} />
             </div>
+            {prevGiorni.length > 0 && (
+              <div className="mt-3 flex items-center gap-2 text-xs text-muted">
+                <span
+                  className={`inline-flex items-center gap-1 font-num font-semibold rounded-full px-2.5 py-1 ${
+                    diffRicavi >= 0 ? 'text-money bg-money/12' : 'text-danger bg-danger/12'
+                  }`}
+                >
+                  {signed(diffRicavi, (v) => `€ ${fmtEur(v)}`)}
+                </span>
+                <span>vs {prevLabel}</span>
+              </div>
+            )}
           </div>
 
-          <div className="relative mt-5">
-            <div className="flex items-baseline justify-between gap-3 text-xs">
-              <span className="text-slate-400">
-                Obiettivo <span className="font-num font-semibold text-slate-200">€ {fmtEur(goalValue)}</span>
-              </span>
-              <span className={`font-num font-semibold ${goalPct >= 100 ? 'text-emerald-300' : 'text-slate-200'}`}>
-                {goalValue > 0 ? `${goalPct}%` : '—'}
-              </span>
+          <div>
+            <div className="flex items-end justify-between gap-3">
+              <span className="font-num text-base font-semibold text-ink">{goalText}</span>
+              <button
+                type="button"
+                onClick={() => setGoalOpen(true)}
+                aria-label="Modifica l'obiettivo del mese"
+                className="-my-3 min-h-[44px] inline-flex items-center gap-1.5 font-num text-sm font-semibold text-brand whitespace-nowrap cursor-pointer"
+              >
+                {goalValue > 0 ? `${goalPct}% di € ${fmtEurShort(goalValue)}` : 'Imposta'}
+                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
             </div>
-            <div className="mt-2 h-2 rounded-full bg-app overflow-hidden">
+            <div className="mt-3 h-3 rounded-full bg-surface-3 overflow-hidden">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500"
+                className="h-full rounded-full bg-money-mark transition-[width] duration-700 ease-out"
                 style={{ width: `${Math.min(100, goalPct)}%` }}
               />
             </div>
-            <p className="mt-3 text-xs text-slate-400 leading-relaxed flex items-start gap-2">
+            <p className="mt-4 text-xs text-muted leading-relaxed flex items-start gap-2">
               <span aria-hidden="true" className="leading-none mt-0.5">{mood.icon}</span>
               <span>{mood.text}</span>
             </p>
           </div>
-        </div>
+        </section>
 
         {/* Today card */}
-        <div className="lg:col-span-4 rounded-2xl bg-surface border border-line p-5 flex flex-col">
+        <div className="lg:col-span-4 rounded-3xl bg-surface border border-line p-5 flex flex-col">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-sm font-semibold text-white">
-              <Zap className="h-4 w-4 text-amber-400 shrink-0" />
+            <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+              <Zap className="h-4 w-4 text-brand shrink-0" />
               Oggi · {todayDate.getDate()} {MONTHS_IT[todayDate.getMonth()].slice(0, 3)}
             </div>
             {todayRecord && (
-              <span className="text-[11px] font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 rounded-full px-2 py-0.5">
+              <span className="pop-in inline-flex items-center gap-1 text-[11px] font-semibold text-brand bg-brand/12 rounded-full px-2 py-0.5">
+                <Check className="h-3 w-3" aria-hidden="true" />
                 Registrato
               </span>
             )}
@@ -528,13 +561,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {todayRecord ? (
             <div className="mt-4 flex-1 flex flex-col justify-between gap-4">
               <div>
-                <div className="font-num text-3xl font-bold text-white">
+                <div className="font-num text-3xl font-bold text-ink">
                   {todayRecord.is_ferie ? 'Ferie' : `${fmtHours(todayRecord.ore_totali)}h`}
                 </div>
                 {!todayRecord.is_ferie && (
-                  <div className="text-xs text-slate-400 mt-1">
+                  <div className="text-xs text-muted mt-1">
                     {todayExtra > 0 ? (
-                      <span className="text-amber-300 font-semibold">+{fmtHours(todayExtra)}h straordinario</span>
+                      <span className="text-extra font-semibold">+{fmtHours(todayExtra)}h straordinario</span>
                     ) : (
                       'Nessuno straordinario'
                     )}
@@ -545,14 +578,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenEdit(todayRecord)}
-                className="h-11 rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-sm font-semibold text-slate-200 transition-colors cursor-pointer"
+                className="h-11 rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-sm font-semibold text-ink-2 transition-colors cursor-pointer"
               >
                 Modifica giornata
               </button>
             </div>
           ) : (
             <div className="mt-4 flex-1 flex flex-col justify-between gap-3">
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-muted">
                 {todayIsSunday || isFestivo(todayIso)
                   ? 'Oggi è festivo. Se hai lavorato, registra le ore.'
                   : 'Quante ore hai lavorato? Un tocco e sei a posto.'}
@@ -564,7 +597,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     type="button"
                     disabled={quickBusy !== null}
                     onClick={() => handleQuickHour(h)}
-                    className="h-11 rounded-xl bg-surface-2 hover:bg-blue-600 border border-line hover:border-blue-500 text-sm font-num font-semibold text-white transition-colors cursor-pointer disabled:opacity-50"
+                    className="h-11 rounded-xl bg-surface-2 hover:bg-brand-fill border border-line hover:border-brand text-sm font-num font-semibold text-ink hover:text-on-fill active:scale-95 transition-colors cursor-pointer disabled:opacity-50"
                   >
                     {quickBusy === h ? '…' : `${fmtHours(h).replace(',0', '')}h`}
                   </button>
@@ -572,7 +605,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onGoAddDate(todayIso)}
-                  className="h-11 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-semibold text-white transition-colors cursor-pointer"
+                  className="h-11 rounded-xl bg-brand-fill hover:bg-brand-fill-hover text-sm font-semibold text-on-fill transition-colors cursor-pointer"
                 >
                   Altro…
                 </button>
@@ -582,35 +615,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      {/* KPI strip */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-        {kpis.map((k) => (
-          <div key={k.label} className="rounded-2xl bg-surface border border-line p-4">
-            <div className="flex items-center gap-1.5 text-xs text-slate-400">
-              <span className={`h-1.5 w-1.5 rounded-full ${k.dot}`} />
-              {k.label}
-            </div>
-            <div className="font-num text-xl font-bold text-white mt-1.5">{k.value}</div>
-            <div className={`font-num text-[11px] mt-1 ${k.subClass ?? 'text-slate-500'}`}>{k.sub}</div>
-          </div>
-        ))}
-      </div>
-
-      {/* Middle 2-Column Split: Weekly Strip + Unified Finance & Smart Planner */}
+      {/* This week and the trend of the month */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         {/* Weekly Strip */}
         <div className="lg:col-span-6 rounded-2xl bg-surface border border-line p-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between gap-2 mb-4">
               <div>
-                <h2 className="font-display text-base font-bold text-white">Vista Settimanale</h2>
-                <div className="text-xs text-blue-400 font-medium capitalize">{weekMonthLabel}</div>
+                <h2 className="font-display text-base font-bold text-ink">Settimana</h2>
+                <div className="text-xs text-muted capitalize">{weekMonthLabel}</div>
               </div>
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setWeekStart(getMonday(new Date()))}
-                  className="min-h-[36px] px-2.5 rounded-lg bg-surface-2 hover:bg-surface-3 text-xs font-medium text-slate-300 transition-colors cursor-pointer"
+                  className="min-h-[36px] px-2.5 rounded-lg bg-surface-2 hover:bg-surface-3 text-xs font-medium text-ink-2 transition-colors cursor-pointer"
                 >
                   Oggi
                 </button>
@@ -629,7 +648,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       )
                     )
                   }
-                  className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg bg-surface-2 hover:bg-surface-3 border border-line text-slate-200 cursor-pointer"
+                  className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg bg-surface-2 hover:bg-surface-3 border border-line text-ink-2 cursor-pointer"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -648,7 +667,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       )
                     )
                   }
-                  className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg bg-surface-2 hover:bg-surface-3 border border-line text-slate-200 cursor-pointer"
+                  className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg bg-surface-2 hover:bg-surface-3 border border-line text-ink-2 cursor-pointer"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
@@ -660,19 +679,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 const iso = toLocalISO(d);
                 const isToday = iso === todayIso;
                 const isFuture = iso > todayIso;
-                const isSun = d.getDay() === 0;
-                const isHol = isFestivo(iso);
                 const rec = giorniByDate.get(iso);
 
-                let dotClass = 'bg-white/10';
-                if (rec) {
-                  if (rec.is_ferie) dotClass = 'bg-cyan-400';
-                  else {
-                    const c = calcExtra(rec.ore_totali, rec.is_sabato, false, settings, rec.data);
-                    dotClass = c.straordinarie > 0 ? 'bg-amber-400' : 'bg-blue-500';
-                  }
-                } else if (isHol) dotClass = 'bg-purple-500';
-                else if (isSun) dotClass = 'bg-emerald-500';
+                const dotClass = dayMarkClass(iso, rec, settings);
 
                 // Sundays and holidays can be logged too: those hours count as overtime
                 const clickable = !isFuture;
@@ -683,33 +692,31 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     type="button"
                     disabled={!clickable}
                     onClick={() => (rec ? onOpenEdit(rec) : onGoAddDate(iso))}
-                    className={`min-h-[88px] flex flex-col items-center justify-center gap-1 rounded-xl border transition-all p-1.5 ${
+                    className={`min-h-[88px] lg:min-h-[148px] flex flex-col items-center justify-center gap-1 rounded-xl border transition-all p-1.5 ${
                       isToday
-                        ? 'border-blue-400 bg-blue-500/15'
+                        ? 'border-brand bg-brand/15'
                         : 'border-line bg-app/70'
                     } ${
                       clickable
-                        ? 'hover:border-blue-500/60 hover:bg-surface-2 cursor-pointer'
+                        ? 'hover:border-brand/60 hover:bg-surface-2 cursor-pointer'
                         : 'opacity-40 cursor-not-allowed'
                     }`}
                   >
-                    <span className="text-[10px] font-semibold text-slate-400">
+                    <span className="text-[10px] font-semibold text-muted">
                       {DAYS_SHORT[d.getDay()]}
                     </span>
                     <div className="relative flex items-center justify-center">
                       <span
-                        className={`font-num text-base font-bold ${
-                          isHol ? 'text-purple-400' : 'text-white'
-                        }`}
+                        className="font-num text-base font-bold text-ink"
                       >
                         {d.getDate()}
                       </span>
                       {rec?.is_trasferta && !rec.is_ferie && (
-                        <Plane className="h-2.5 w-2.5 text-blue-400 absolute -top-1 -right-3" />
+                        <Plane className="h-2.5 w-2.5 text-trasferta absolute -top-1 -right-3" />
                       )}
                     </div>
                     <span className={`h-1.5 w-1.5 rounded-full ${dotClass}`} />
-                    <span className="font-num text-[10px] font-semibold text-slate-400 h-3 leading-3">
+                    <span className="font-num text-[10px] font-semibold text-muted h-3 leading-3">
                       {rec ? (rec.is_ferie ? 'Ferie' : `${fmtHours(rec.ore_totali)}h`) : ''}
                     </span>
                   </button>
@@ -718,95 +725,130 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
 
-          <div className="mt-4 grid grid-cols-3 gap-2">
-            {[
-              { label: 'Ore settimana', value: `${fmtHours(weekStats.ore)}h` },
-              { label: 'Di cui extra', value: `${fmtHours(weekStats.extra)}h` },
-              { label: 'Guadagno extra', value: `€ ${fmtEur(weekStats.euro)}` },
-            ].map((s) => (
-              <div key={s.label} className="rounded-xl bg-app/60 border border-line px-3 py-2.5">
-                <div className="text-[11px] text-slate-500">{s.label}</div>
-                <div className="font-num text-sm font-semibold text-white mt-0.5">{s.value}</div>
-              </div>
-            ))}
+          <div className="mt-4 flex flex-wrap items-baseline gap-x-4 gap-y-1 font-num text-xs text-muted">
+            <span>
+              <strong className="text-sm font-semibold text-ink">{fmtHours(weekStats.ore)}h</strong> lavorate
+            </span>
+            <span>
+              <strong className="text-sm font-semibold text-extra">{fmtHours(weekStats.extra)}h</strong> extra
+            </span>
+            <span>
+              <strong className="text-sm font-semibold text-money">€ {fmtEur(weekStats.euro)}</strong> guadagno
+            </span>
           </div>
 
-          <div className="mt-4 pt-3.5 border-t border-line space-y-2">
-            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[11px] text-slate-400">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-cyan-400" /> Ferie
+          <div className="mt-4 pt-3.5 border-t border-line flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-muted">
+            {[
+              { label: 'Ordinarie', dot: 'bg-ord-mark' },
+              { label: 'Extra', dot: 'bg-extra-mark' },
+              { label: 'Ferie', dot: 'bg-ferie-mark' },
+              { label: 'Festivo', dot: 'border border-muted' },
+            ].map((l) => (
+              <span key={l.label} className="inline-flex items-center gap-1.5">
+                <span className={`h-2 w-2 rounded-full ${l.dot}`} /> {l.label}
               </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-emerald-500" /> Domenica
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-purple-500" /> Festivo
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-blue-500" /> Standard
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-amber-400" /> Extra
-              </span>
-            </div>
-            <p className="text-center text-[11px] text-slate-500">
-              Tocca un giorno per visualizzare, modificare o aggiungere le ore
-            </p>
+            ))}
+            <span className="inline-flex items-center gap-1.5">
+              <Plane className="h-3 w-3 text-trasferta" aria-hidden="true" /> Trasferta
+            </span>
           </div>
         </div>
 
-        {/* Unified Finance Benchmark & Smart Planner */}
-        <div className="lg:col-span-6 rounded-2xl bg-surface border border-line p-5 flex flex-col justify-between space-y-4">
-          {/* Benchmark bar */}
-          <div className="pb-4 border-b border-line">
-            <div className="flex items-end justify-between gap-4">
-              <div>
-                <div className="text-xs text-slate-400">Media Storica (12 mesi)</div>
-                <div className="font-num text-xl font-bold text-white mt-0.5">
-                  € {fmtEur(bench.avgRicavi)}
-                </div>
-              </div>
-              <div className="text-right">
-                <div
-                  className={`text-xs font-semibold ${
-                    benchDiff >= 0 ? 'text-emerald-400' : 'text-slate-400'
-                  }`}
-                >
-                  {bench.avgRicavi > 0
-                    ? benchDiff >= 0
-                      ? 'Sopra media'
-                      : 'Sotto media'
-                    : 'Dati in raccolta'}
-                </div>
-                {bench.avgRicavi > 0 && (
-                  <div className="font-num text-xs text-slate-300 mt-0.5">
-                    {benchDiff >= 0 ? '+' : '-'}€ {fmtEur(Math.abs(benchDiff))}
-                  </div>
-                )}
-              </div>
-            </div>
-            <div className="mt-3 h-1.5 rounded-full bg-app overflow-hidden">
-              <div
-                className={`h-full rounded-full transition-all duration-500 ${
-                  benchDiff >= 0 ? 'bg-emerald-500' : 'bg-blue-500'
-                }`}
-                style={{ width: `${benchBarWidth}%` }}
-              />
-            </div>
+        <div className="lg:col-span-6 min-w-0 rounded-2xl bg-surface border border-line p-5">
+          <div className="flex items-center justify-between gap-2 mb-4">
+            <h2 className="text-sm font-semibold text-ink">Andamento</h2>
+            <SegmentedToggle
+              label="Dato da mostrare nel grafico"
+              value={monthChart}
+              onChange={setMonthChart}
+              options={[
+                { value: 'ore', label: 'Ore' },
+                { value: 'guadagno', label: 'Guadagno' },
+                { value: 'settimana', label: '7 giorni' },
+              ]}
+            />
           </div>
+          {/* The key drops the selected day when the month changes */}
+          {monthChart === 'ore' && (
+            <MonthlyBarChart
+              key={`${curYear}-${curMonth}`}
+              year={curYear}
+              month={curMonth}
+              monthGiorni={cur.gg}
+              settings={settings}
+            />
+          )}
+          {monthChart === 'guadagno' && (
+            <MonthlyEarningsChart
+              key={`${curYear}-${curMonth}`}
+              year={curYear}
+              month={curMonth}
+              monthGiorni={cur.gg}
+              prevGiorni={prevGiorni}
+              goal={goalValue}
+              settings={settings}
+            />
+          )}
+          {monthChart === 'settimana' && (
+            <RecentDaysChart giorniByDate={giorniByDate} settings={settings} />
+          )}
+        </div>
+      </div>
 
+      {/* Details: closed on phones, open on desktop */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <Disclosure
+          id="dettagli_mese"
+          title={`Dettagli di ${MONTHS_IT[curMonth - 1].toLowerCase()}`}
+          summary={
+            <span className="font-num">
+              {fmtHours(cur.ord)}h ordinarie · {fmtHours(cur.extra)}h extra · {cur.giorniContati} giorni
+            </span>
+          }
+          className="lg:col-span-6 min-w-0"
+        >
+          <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-5">
+            {kpis.map((k) => (
+              <div key={k.label} className="min-w-0">
+                <dt className="flex items-center gap-1.5 text-xs text-muted">
+                  {k.dot && <span className={`h-2 w-2 rounded-full shrink-0 ${k.dot}`} />}
+                  {k.label}
+                </dt>
+                <dd className="font-num text-lg font-bold text-ink mt-1">{k.value}</dd>
+                <dd className="font-num text-[11px] text-muted mt-0.5">{k.sub}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="mt-5 pt-5 border-t border-line">
+            <h3 className="text-xs font-semibold text-muted mb-4">Distribuzione ore</h3>
+            <DistributionDonutChart
+              ordWork={ordWorkHours}
+              extra={cur.extra}
+              ferieHours={ferieHours}
+              prevExtraPct={prevExtraPct}
+              prevLabel={prevLabel}
+            />
+          </div>
+        </Disclosure>
+
+        <Disclosure
+          id="piano_obiettivo"
+          title="Piano per l'obiettivo"
+          summary={planResult.headline}
+          className="lg:col-span-6 min-w-0"
+        >
           {/* Smart Planner */}
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-4">
               <div>
                 <label
                   htmlFor="smart-goal-input"
-                  className="block text-xs font-semibold text-blue-400"
+                  className="block text-xs text-muted"
                 >
                   Obiettivo {MONTHS_IT[curMonth - 1]}
                 </label>
                 <div className="flex items-baseline gap-1.5 mt-1">
-                  <span className="font-num text-xl font-bold text-blue-400">€</span>
+                  <span className="font-num text-xl font-bold text-muted">€</span>
                   <input
                     id="smart-goal-input"
                     type="number"
@@ -815,14 +857,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     max="100000"
                     value={goalDraft}
                     onChange={(e) => handleGoalChange(e.target.value)}
-                    className="w-28 bg-transparent border-b-2 border-blue-500/40 focus:border-blue-400 font-num text-2xl font-bold text-white outline-none pb-0.5"
+                    className="w-28 bg-transparent border-b-2 border-brand/40 focus:border-brand font-num text-2xl font-bold text-ink outline-none pb-0.5"
                   />
-                </div>
-              </div>
-              <div className="text-right">
-                <div className="text-xs text-emerald-400 font-medium">Accumulati</div>
-                <div className="font-num text-lg font-bold text-emerald-400 mt-0.5">
-                  € {fmtEur(cur.totale)}
                 </div>
               </div>
             </div>
@@ -831,14 +867,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-xl bg-app border border-line p-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-slate-300">Simula Trasf.</span>
+                  <span className="text-xs font-medium text-ink-2">Simula Trasf.</span>
                   <button
                     type="button"
                     role="switch"
                     aria-checked={planTrasferta}
                     onClick={() => setPlanTrasferta(!planTrasferta)}
                     className={`relative inline-flex h-6 w-10 items-center rounded-full transition-colors cursor-pointer ${
-                      planTrasferta ? 'bg-blue-600' : 'bg-surface-2'
+                      planTrasferta ? 'bg-trasferta-fill' : 'bg-track'
                     }`}
                   >
                     <span
@@ -856,14 +892,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       value={planTrasGiorni}
                       onChange={(e) => setPlanTrasGiorni(e.target.value)}
                       placeholder="Gg"
-                      className="w-14 min-h-[34px] rounded-lg bg-surface border border-line text-center text-xs font-num text-white"
+                      className="w-14 min-h-[34px] rounded-lg bg-surface border border-line text-center text-xs font-num text-ink"
                     />
                     <select
                       value={planTrasTipo}
                       onChange={(e) =>
                         setPlanTrasTipo(e.target.value as Exclude<TariffaTrasferta, ''>)
                       }
-                      className="flex-1 min-h-[34px] rounded-lg bg-surface border border-line px-2 text-xs text-white"
+                      className="flex-1 min-h-[34px] rounded-lg bg-surface border border-line px-2 text-xs text-ink"
                     >
                       <option value="italia">ITA (€{settings.trasferta_italia})</option>
                       <option value="europa">EU (€{settings.trasferta_europa})</option>
@@ -875,14 +911,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
               <div className="rounded-xl bg-app border border-line p-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-slate-300">Simula Sabati</span>
+                  <span className="text-xs font-medium text-ink-2">Simula Sabati</span>
                   <button
                     type="button"
                     role="switch"
                     aria-checked={planSabato}
                     onClick={() => setPlanSabato(!planSabato)}
                     className={`relative inline-flex h-6 w-10 items-center rounded-full transition-colors cursor-pointer ${
-                      planSabato ? 'bg-blue-600' : 'bg-surface-2'
+                      planSabato ? 'bg-brand-fill' : 'bg-track'
                     }`}
                   >
                     <span
@@ -899,9 +935,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       min="0"
                       value={planSabNum}
                       onChange={(e) => setPlanSabNum(e.target.value)}
-                      className="w-full min-h-[34px] rounded-lg bg-surface border border-line text-center text-xs font-num text-white"
+                      className="w-full min-h-[34px] rounded-lg bg-surface border border-line text-center text-xs font-num text-ink"
                     />
-                    <span className="text-[11px] text-slate-400 shrink-0">sabati</span>
+                    <span className="text-[11px] text-muted shrink-0">sabati</span>
                   </div>
                 )}
               </div>
@@ -911,78 +947,90 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div
               className={`rounded-xl border p-3.5 text-xs leading-relaxed ${
                 planResult.reached
-                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
-                  : 'bg-blue-500/10 border-blue-500/25 text-slate-200'
+                  ? 'bg-money/10 border-money/30'
+                  : 'bg-app border-line'
               }`}
             >
-              <div className="font-semibold text-white">{planResult.headline}</div>
-              <div className="mt-1 text-slate-300">{planResult.detail}</div>
+              <div className="font-semibold text-ink">{planResult.headline}</div>
+              <div className="mt-1 text-ink-2">{planResult.detail}</div>
               {planResult.extraTip && (
-                <div className="mt-1.5 text-[11px] text-slate-400">{planResult.extraTip}</div>
+                <div className="mt-1.5 text-[11px] text-muted">{planResult.extraTip}</div>
               )}
             </div>
           </div>
-        </div>
-      </div>
 
-      {/* Charts Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-7 xl:col-span-5 min-w-0 rounded-2xl bg-surface border border-line p-5">
-          <div className="flex items-center justify-between gap-3 mb-4">
-            <h3 className="text-sm font-semibold text-white">
-              Andamento · {MONTHS_IT[curMonth - 1]}
-            </h3>
-            <SegmentedToggle
-              label="Dato da mostrare nel grafico del mese"
-              value={monthChart}
-              onChange={setMonthChart}
-              options={[
-                { value: 'ore', label: 'Ore' },
-                { value: 'guadagno', label: 'Guadagno' },
-              ]}
-            />
+          {/* Benchmark bar */}
+          <div className="mt-5 pt-5 border-t border-line">
+            <div className="flex items-end justify-between gap-4">
+              <div>
+                <div className="text-xs text-muted">Media dei 12 mesi precedenti</div>
+                <div className="font-num text-xl font-bold text-ink mt-0.5">
+                  € {fmtEur(bench.avgRicavi)}
+                </div>
+              </div>
+              <div className="text-right">
+                <div
+                  className={`text-xs font-semibold ${
+                    benchDiff >= 0 ? 'text-money' : 'text-muted'
+                  }`}
+                >
+                  {bench.avgRicavi > 0
+                    ? benchDiff >= 0
+                      ? 'Sopra media'
+                      : 'Sotto media'
+                    : 'Dati in raccolta'}
+                </div>
+                {bench.avgRicavi > 0 && (
+                  <div className="font-num text-xs text-ink-2 mt-0.5">
+                    {signed(benchDiff, (v) => `€ ${fmtEur(v)}`)}
+                    {upToDay < 31 && ` al giorno ${upToDay}`}
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="mt-3 h-1.5 rounded-full bg-app overflow-hidden">
+              <div
+                className="h-full rounded-full bg-money-mark transition-all duration-500"
+                style={{ width: `${benchBarWidth}%` }}
+              />
+            </div>
           </div>
-          {/* The key drops the selected day when the month changes */}
-          {monthChart === 'ore' ? (
-            <MonthlyBarChart
-              key={`${curYear}-${curMonth}`}
-              year={curYear}
-              month={curMonth}
-              monthGiorni={cur.gg}
-              settings={settings}
-            />
-          ) : (
-            <MonthlyEarningsChart
-              key={`${curYear}-${curMonth}`}
-              year={curYear}
-              month={curMonth}
-              monthGiorni={cur.gg}
-              prevGiorni={pm.gg}
-              goal={goalValue}
-              settings={settings}
-            />
-          )}
-        </div>
-
-        <div className="lg:col-span-5 xl:col-span-4 min-w-0 rounded-2xl bg-surface border border-line p-5">
-          <h3 className="text-sm font-semibold text-white mb-4 lg:min-h-[42px] lg:flex lg:items-center">
-            Ultimi 7 giorni
-          </h3>
-          <RecentDaysChart giorniByDate={giorniByDate} settings={settings} />
-        </div>
-
-        <div className="lg:col-span-12 xl:col-span-3 min-w-0 rounded-2xl bg-surface border border-line p-5">
-          <h3 className="text-sm font-semibold text-white mb-4 xl:min-h-[42px] xl:flex xl:items-center">
-            Distribuzione ore · {MONTHS_IT[curMonth - 1]}
-          </h3>
-          <DistributionDonutChart
-            ordWork={ordWorkHours}
-            extra={cur.extra}
-            ferieHours={ferieHours}
-            prevExtraPct={prevExtraPct}
-          />
-        </div>
+        </Disclosure>
       </div>
+
+      <Sheet
+        open={goalOpen}
+        onClose={() => setGoalOpen(false)}
+        title={`Obiettivo di ${MONTHS_IT[curMonth - 1].toLowerCase()}`}
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            setGoalOpen(false);
+          }}
+        >
+          <label htmlFor="goal-sheet-input" className="block text-xs font-medium text-muted mb-1.5">
+            Quanto vuoi guadagnare di extra (€)
+          </label>
+          <input
+            id="goal-sheet-input"
+            type="number"
+            inputMode="decimal"
+            step="10"
+            min="0"
+            max="100000"
+            value={goalDraft}
+            onChange={(e) => handleGoalChange(e.target.value)}
+            className="w-full h-14 rounded-xl bg-app border border-line px-4 font-num text-2xl font-bold text-ink focus:border-brand focus:outline-none"
+          />
+          <button
+            type="submit"
+            className="mt-4 w-full min-h-[48px] rounded-xl bg-brand-fill hover:bg-brand-fill-hover text-on-fill font-semibold text-sm transition-colors cursor-pointer"
+          >
+            Fatto
+          </button>
+        </form>
+      </Sheet>
     </div>
   );
 };

@@ -94,10 +94,10 @@ export const AnnualView: React.FC<AnnualViewProps> = ({
       {/* Header + Year Switcher */}
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-extrabold text-white">
-            Riepilogo <span className="text-emerald-400">Annuale</span>
+          <h1 className="font-display text-2xl font-extrabold text-ink">
+            Riepilogo
           </h1>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-muted mt-1">
             Bilancio straordinari, trasferte e pagamenti ricevuti
           </p>
         </div>
@@ -106,18 +106,18 @@ export const AnnualView: React.FC<AnnualViewProps> = ({
             type="button"
             aria-label="Anno precedente"
             onClick={() => onChangeYear(-1)}
-            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-surface hover:bg-surface-2 border border-line text-slate-200 cursor-pointer"
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-surface hover:bg-surface-2 border border-line text-ink-2 cursor-pointer"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
-          <span className="font-display text-lg font-extrabold text-white min-w-[54px] text-center">
+          <span className="font-display text-lg font-extrabold text-ink min-w-[54px] text-center">
             {annualYear}
           </span>
           <button
             type="button"
             aria-label="Anno successivo"
             onClick={() => onChangeYear(1)}
-            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-surface hover:bg-surface-2 border border-line text-slate-200 cursor-pointer"
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-surface hover:bg-surface-2 border border-line text-ink-2 cursor-pointer"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
@@ -126,51 +126,51 @@ export const AnnualView: React.FC<AnnualViewProps> = ({
 
       {/* Hero + Incassato Split */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        <div className="lg:col-span-7 rounded-2xl bg-gradient-to-br from-emerald-600/20 via-surface to-blue-600/10 border border-emerald-500/30 p-5 flex flex-col justify-between">
+        <div className="lg:col-span-7 rounded-2xl bg-surface border border-line p-5 flex flex-col justify-between">
           <div>
-            <div className="text-xs font-medium text-emerald-300">
+            <div className="text-xs font-medium text-muted">
               Guadagni Totali {annualYear}
             </div>
-            <div className="font-num text-3xl sm:text-4xl font-bold text-white mt-2">
+            <div className="font-num text-3xl sm:text-4xl font-bold text-ink mt-2">
               € {fmtEur(stats.totGenerale)}
             </div>
-            <div className="mt-2 text-xs text-slate-300 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <div className="mt-2 text-xs text-ink-2 flex flex-wrap items-center gap-x-2 gap-y-1">
               <span>
                 Straordinari{' '}
-                <strong className="font-num text-white">€ {fmtEur(stats.totRicavi)}</strong>
+                <strong className="font-num text-ink">€ {fmtEur(stats.totRicavi)}</strong>
               </span>
-              <span aria-hidden="true" className="text-slate-500">
+              <span aria-hidden="true" className="text-faint">
                 ·
               </span>
               <span>
                 Trasferte{' '}
-                <strong className="font-num text-white">€ {fmtEur(stats.totTrasferta)}</strong>
+                <strong className="font-num text-ink">€ {fmtEur(stats.totTrasferta)}</strong>
               </span>
             </div>
           </div>
 
-          <div className="mt-5 grid grid-cols-4 gap-3 pt-4 border-t border-white/10">
+          <div className="mt-5 flex justify-between gap-3 whitespace-nowrap pt-4 border-t border-line">
             <div>
-              <div className="text-[11px] text-slate-400">Ore Extra</div>
-              <div className="font-num text-base font-bold text-blue-400 mt-0.5">
+              <div className="text-[11px] text-muted">Ore Extra</div>
+              <div className="font-num text-base font-bold text-extra mt-0.5">
                 {fmtHours(stats.hExtra)}h
               </div>
             </div>
             <div>
-              <div className="text-[11px] text-slate-400">Giorni</div>
-              <div className="font-num text-base font-bold text-white mt-0.5">
+              <div className="text-[11px] text-muted">Giorni</div>
+              <div className="font-num text-base font-bold text-ink mt-0.5">
                 {stats.ggAnno.length}
               </div>
             </div>
             <div>
-              <div className="text-[11px] text-slate-400">Ferie</div>
-              <div className="font-num text-base font-bold text-cyan-400 mt-0.5">
+              <div className="text-[11px] text-muted">Ferie</div>
+              <div className="font-num text-base font-bold text-ferie mt-0.5">
                 {stats.totFerie} gg
               </div>
             </div>
             <div>
-              <div className="text-[11px] text-slate-400">Saldo Rim.</div>
-              <div className="font-num text-base font-bold text-emerald-400 mt-0.5">
+              <div className="text-[11px] text-muted">Saldo Rim.</div>
+              <div className="font-num text-base font-bold text-ink mt-0.5">
                 € {fmtEur(stats.saldo)}
               </div>
             </div>
@@ -181,26 +181,26 @@ export const AnnualView: React.FC<AnnualViewProps> = ({
         <div className="lg:col-span-5 rounded-2xl bg-surface border border-line p-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between text-xs mb-2">
-              <span className="text-slate-400">Percentuale incassata</span>
-              <span className="font-num font-bold text-emerald-400">{stats.pct}%</span>
+              <span className="text-muted">Percentuale incassata</span>
+              <span className="font-num font-bold text-money">{stats.pct}%</span>
             </div>
             <div className="h-2.5 rounded-full bg-app overflow-hidden">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-400 transition-all duration-500"
+                className="h-full rounded-full bg-money-mark transition-all duration-500"
                 style={{ width: `${stats.pct}%` }}
               />
             </div>
 
             <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
               <div className="rounded-xl bg-app border border-line p-3">
-                <div className="text-slate-400">Già incassato</div>
-                <div className="font-num text-base font-bold text-amber-400 mt-0.5">
+                <div className="text-muted">Già incassato</div>
+                <div className="font-num text-base font-bold text-money mt-0.5">
                   € {fmtEur(stats.totPag)}
                 </div>
               </div>
               <div className="rounded-xl bg-app border border-line p-3">
-                <div className="text-slate-400">Da incassare</div>
-                <div className="font-num text-base font-bold text-emerald-400 mt-0.5">
+                <div className="text-muted">Da incassare</div>
+                <div className="font-num text-base font-bold text-ink mt-0.5">
                   € {fmtEur(stats.saldo)}
                 </div>
               </div>
@@ -210,7 +210,7 @@ export const AnnualView: React.FC<AnnualViewProps> = ({
           <button
             type="button"
             onClick={onOpenPayModal}
-            className="mt-4 w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition-colors cursor-pointer"
+            className="mt-4 w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-brand-fill hover:bg-brand-fill-hover text-on-fill font-semibold text-sm transition-colors cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             <span>Aggiungi Pagamento Ricevuto</span>
@@ -221,7 +221,7 @@ export const AnnualView: React.FC<AnnualViewProps> = ({
       {/* Annual Chart */}
       <div className="rounded-2xl bg-surface border border-line p-5">
         <div className="flex items-center justify-between gap-3 mb-4">
-          <h2 className="text-sm font-semibold text-white">Guadagni {annualYear}</h2>
+          <h2 className="text-sm font-semibold text-ink">Guadagni {annualYear}</h2>
           <SegmentedToggle
             label="Tipo di grafico annuale"
             value={chartMode}
@@ -246,7 +246,7 @@ export const AnnualView: React.FC<AnnualViewProps> = ({
       {/* Bottom 2-Column Split: Payments + Recent Movements */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="rounded-2xl bg-surface border border-line p-5">
-          <h2 className="font-display text-base font-bold text-white mb-3">
+          <h2 className="font-display text-base font-bold text-ink mb-3">
             Pagamenti ricevuti ({stats.pagAnno.length})
           </h2>
           {stats.pagAnno.length > 0 ? (
@@ -254,10 +254,10 @@ export const AnnualView: React.FC<AnnualViewProps> = ({
               {stats.pagAnno.map((p) => (
                 <div key={p.id} className="flex items-center justify-between gap-3 py-3">
                   <div className="min-w-0">
-                    <div className="font-num text-sm font-bold text-emerald-400">
+                    <div className="font-num text-sm font-bold text-money">
                       + € {fmtEur(p.importo)}
                     </div>
-                    <div className="text-xs text-slate-400 truncate mt-0.5">
+                    <div className="text-xs text-muted truncate mt-0.5">
                       {formatItalianDate(p.data)}
                       {p.note ? ` · ${p.note}` : ''}
                     </div>
@@ -267,7 +267,7 @@ export const AnnualView: React.FC<AnnualViewProps> = ({
                       type="button"
                       aria-label="Modifica pagamento"
                       onClick={() => onOpenEditPayment(p)}
-                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-surface-2 hover:bg-surface-3 text-slate-200 transition-colors cursor-pointer"
+                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-surface-2 hover:bg-surface-3 text-ink-2 transition-colors cursor-pointer"
                     >
                       <Pencil className="h-4 w-4" />
                     </button>
@@ -275,7 +275,7 @@ export const AnnualView: React.FC<AnnualViewProps> = ({
                       type="button"
                       aria-label="Elimina pagamento"
                       onClick={() => onAskDeletePayment(p)}
-                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 transition-colors cursor-pointer"
+                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-danger/10 hover:bg-danger/20 text-danger transition-colors cursor-pointer"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -284,14 +284,14 @@ export const AnnualView: React.FC<AnnualViewProps> = ({
               ))}
             </div>
           ) : (
-            <div className="py-8 text-center text-xs text-slate-400">
+            <div className="py-8 text-center text-xs text-muted">
               Nessun pagamento registrato nel {annualYear}.
             </div>
           )}
         </div>
 
         <div className="rounded-2xl bg-surface border border-line p-5">
-          <h2 className="font-display text-base font-bold text-white mb-3">
+          <h2 className="font-display text-base font-bold text-ink mb-3">
             Ultimi movimenti {annualYear}
           </h2>
           {stats.recentMovements.length > 0 ? (
@@ -301,7 +301,7 @@ export const AnnualView: React.FC<AnnualViewProps> = ({
               ))}
             </div>
           ) : (
-            <div className="py-8 text-center text-xs text-slate-400">
+            <div className="py-8 text-center text-xs text-muted">
               Nessuna giornata registrata nel {annualYear}.
             </div>
           )}

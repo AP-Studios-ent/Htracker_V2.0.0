@@ -13,7 +13,7 @@ export const SyncStatus: React.FC<SyncStatusProps> = ({ hasPending }) => {
     <span
       role="status"
       className={`inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap ${
-        hasPending ? 'text-amber-300' : 'text-emerald-400'
+        hasPending ? 'text-ink' : 'text-muted'
       }`}
     >
       <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

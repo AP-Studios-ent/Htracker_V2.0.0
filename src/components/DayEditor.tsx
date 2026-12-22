@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowLeft, Palmtree, Plane, Trash2 } from 'lucide-react';
 import { HoursInput } from './HoursInput';
+import { useOverlay } from '../hooks/useOverlay';
 import type { Giorno, GiornoInput, TariffaTrasferta, UserSettings } from '../types/htracker';
 import {
   calcExtra,
@@ -46,16 +48,16 @@ const Toggle: React.FC<{
     onClick={() => onChange(!checked)}
     className="w-full flex items-center gap-3 py-3 text-left cursor-pointer"
   >
-    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-slate-300">
+    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-ink-2">
       <Icon className="h-4 w-4" />
     </span>
     <span className="flex-1 min-w-0">
-      <span className="block text-sm font-medium text-white">{label}</span>
-      {hint && <span className="block text-xs text-slate-500">{hint}</span>}
+      <span className="block text-sm font-medium text-ink">{label}</span>
+      {hint && <span className="block text-xs text-faint">{hint}</span>}
     </span>
     <span
       className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${
-        checked ? color : 'bg-surface-3'
+        checked ? color : 'bg-track'
       }`}
     >
       <span
@@ -88,6 +90,14 @@ export const DayEditor: React.FC<DayEditorProps> = ({
   const [tariffa, setTariffa] = useState<Destinazione>('italia');
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
+  const { mounted, closing } = useOverlay(open, onClose);
+  // Fixed at opening: once saved the day exists, and the title would change while the page closes
+  const [isEdit, setIsEdit] = useState(false);
+
+  useEffect(() => {
+    if (open) setIsEdit(Boolean(existing));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   // Load the day into the form each time the editor opens
   useEffect(() => {
@@ -109,21 +119,6 @@ export const DayEditor: React.FC<DayEditorProps> = ({
     }
   }, [open, initialDate, existing, todayIso, settings.ore_ordinarie]);
 
-  // Lock page scroll and close with Escape while open
-  useEffect(() => {
-    if (!open) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      document.body.style.overflow = prev;
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [open, onClose]);
-
   const preview = useMemo(() => {
     const oreNum = isFerie ? settings.ore_ordinarie || 8 : parseFloat(ore);
     if (!date || Number.isNaN(oreNum)) return null;
@@ -137,7 +132,7 @@ export const DayEditor: React.FC<DayEditorProps> = ({
     return { ord: c.ordinarie, extra: c.straordinarie, trasfPay, total: extraPay + trasfPay };
   }, [date, ore, isFerie, isTrasferta, tariffa, settings]);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   const isSabato = new Date(`${date}T12:00:00`).getDay() === 6;
 
@@ -181,12 +176,13 @@ export const DayEditor: React.FC<DayEditorProps> = ({
 
   const sectionCls = 'rounded-2xl bg-surface border border-line';
 
-  return (
+  return createPortal(
     <div
       role="dialog"
+      data-closing={closing || undefined}
       aria-modal="true"
-      aria-label={existing ? 'Modifica giornata' : 'Registra giornata'}
-      className="fixed inset-0 z-50 flex flex-col bg-app px-safe"
+      aria-label={isEdit ? 'Modifica giornata' : 'Registra giornata'}
+      className="page-panel fixed inset-0 z-50 flex flex-col bg-app px-safe"
     >
       {/* Header */}
       <header className="app-bar shrink-0 pt-safe border-b border-line bg-app">
@@ -195,22 +191,22 @@ export const DayEditor: React.FC<DayEditorProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Indietro"
-            className="h-11 w-11 flex items-center justify-center rounded-xl text-slate-200 hover:bg-surface-2 cursor-pointer"
+            className="h-11 w-11 flex items-center justify-center rounded-xl text-ink-2 hover:bg-surface-2 cursor-pointer"
           >
             <ArrowLeft className="h-5 w-5" />
           </button>
           <div className="flex-1 min-w-0">
-            <div className="text-sm font-semibold text-white truncate">
-              {existing ? 'Modifica giornata' : 'Registra giornata'}
+            <div className="text-sm font-semibold text-ink truncate">
+              {isEdit ? 'Modifica giornata' : 'Registra giornata'}
             </div>
-            <div className="text-xs text-slate-400 capitalize truncate">{longDate(date)}</div>
+            <div className="text-xs text-muted capitalize truncate">{longDate(date)}</div>
           </div>
-          {existing && (
+          {isEdit && existing && (
             <button
               type="button"
               onClick={() => onDelete(existing.data)}
               aria-label="Elimina giornata"
-              className="h-11 w-11 flex items-center justify-center rounded-xl text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+              className="h-11 w-11 flex items-center justify-center rounded-xl text-danger hover:bg-danger/10 cursor-pointer"
             >
               <Trash2 className="h-5 w-5" />
             </button>
@@ -222,7 +218,7 @@ export const DayEditor: React.FC<DayEditorProps> = ({
       <div className="flex-1 overflow-y-auto overscroll-contain">
         <div className="mx-auto w-full max-w-xl px-4 py-5 space-y-4">
           <div className={`${sectionCls} p-4`}>
-            <label htmlFor="editor-date" className="block text-xs font-medium text-slate-400 mb-1.5">
+            <label htmlFor="editor-date" className="block text-xs font-medium text-muted mb-1.5">
               Data
             </label>
             <input
@@ -230,12 +226,12 @@ export const DayEditor: React.FC<DayEditorProps> = ({
               type="date"
               value={date}
               // A logged day keeps its date: changing it here would leave a copy on the old date
-              disabled={Boolean(existing)}
+              disabled={isEdit}
               onChange={(e) => setDate(e.target.value)}
-              className="w-full h-12 rounded-xl bg-app border border-line px-3.5 text-base text-white focus:border-blue-500 focus:outline-none disabled:opacity-60"
+              className="w-full h-12 rounded-xl bg-app border border-line px-3.5 text-base text-ink focus:border-brand focus:outline-none disabled:opacity-60"
             />
             {isGiornoFestivo(date) && !isFerie && (
-              <p className="mt-2 text-xs text-violet-300">Domenica o festivo: tutte le ore contano come straordinario.</p>
+              <p className="mt-2 text-xs text-extra">Domenica o festivo: tutte le ore contano come straordinario.</p>
             )}
           </div>
 
@@ -245,7 +241,7 @@ export const DayEditor: React.FC<DayEditorProps> = ({
               hint={isSabato ? 'Di sabato non viene conteggiato' : `Conta ${fmtHours(settings.ore_ordinarie)}h ordinarie`}
               icon={Palmtree}
               checked={isFerie}
-              color="bg-cyan-500"
+              color="bg-ferie-fill"
               onChange={(v) => {
                 setIsFerie(v);
                 if (v) setIsTrasferta(false);
@@ -257,7 +253,7 @@ export const DayEditor: React.FC<DayEditorProps> = ({
                 hint="Aggiunge l'indennità giornaliera"
                 icon={Plane}
                 checked={isTrasferta}
-                color="bg-blue-600"
+                color="bg-trasferta-fill"
                 onChange={setIsTrasferta}
               />
             )}
@@ -273,8 +269,8 @@ export const DayEditor: React.FC<DayEditorProps> = ({
                       onClick={() => setTariffa(d.id)}
                       className={`rounded-xl border px-2 py-2.5 text-center transition-colors cursor-pointer ${
                         tariffa === d.id
-                          ? 'bg-blue-600 border-blue-500 text-white'
-                          : 'bg-app border-line text-slate-300 hover:border-line-strong'
+                          ? 'bg-trasferta-fill border-trasferta text-on-fill'
+                          : 'bg-app border-line text-ink-2 hover:border-line-strong'
                       }`}
                     >
                       <span className="block text-sm font-semibold">{d.label}</span>
@@ -293,7 +289,7 @@ export const DayEditor: React.FC<DayEditorProps> = ({
           )}
 
           <div className={`${sectionCls} p-4`}>
-            <label htmlFor="editor-note" className="block text-xs font-medium text-slate-400 mb-1.5">
+            <label htmlFor="editor-note" className="block text-xs font-medium text-muted mb-1.5">
               Note (opzionale)
             </label>
             <textarea
@@ -302,19 +298,19 @@ export const DayEditor: React.FC<DayEditorProps> = ({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="Es. cantiere, lavoro da remoto…"
-              className="w-full rounded-xl bg-app border border-line p-3.5 text-base text-white focus:border-blue-500 focus:outline-none resize-none"
+              className="w-full rounded-xl bg-app border border-line p-3.5 text-base text-ink focus:border-brand focus:outline-none resize-none"
             />
           </div>
 
           {preview && (
             <div className="grid grid-cols-3 gap-2">
               {[
-                { label: 'Ordinarie', value: `${fmtHours(preview.ord)}h`, cls: 'text-white' },
-                { label: 'Straordinari', value: `${fmtHours(preview.extra)}h`, cls: preview.extra > 0 ? 'text-amber-300' : 'text-white' },
-                { label: 'Guadagno extra', value: `€ ${fmtEur(preview.total)}`, cls: preview.total > 0 ? 'text-emerald-300' : 'text-white' },
+                { label: 'Ordinarie', value: `${fmtHours(preview.ord)}h`, cls: 'text-ord' },
+                { label: 'Straordinari', value: `${fmtHours(preview.extra)}h`, cls: preview.extra > 0 ? 'text-extra' : 'text-ink' },
+                { label: 'Guadagno extra', value: `€ ${fmtEur(preview.total)}`, cls: preview.total > 0 ? 'text-money' : 'text-ink' },
               ].map((s) => (
                 <div key={s.label} className="rounded-xl bg-surface border border-line px-3 py-2.5">
-                  <div className="text-[11px] text-slate-500">{s.label}</div>
+                  <div className="text-[11px] text-faint">{s.label}</div>
                   <div className={`font-num text-sm font-semibold mt-0.5 ${s.cls}`}>{s.value}</div>
                 </div>
               ))}
@@ -329,7 +325,7 @@ export const DayEditor: React.FC<DayEditorProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 h-12 rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-sm font-semibold text-slate-200 transition-colors cursor-pointer"
+            className="flex-1 h-12 rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-sm font-semibold text-ink-2 transition-colors cursor-pointer"
           >
             Annulla
           </button>
@@ -337,12 +333,13 @@ export const DayEditor: React.FC<DayEditorProps> = ({
             type="button"
             onClick={handleSave}
             disabled={saving}
-            className="flex-1 h-12 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-semibold text-white transition-colors cursor-pointer disabled:opacity-60"
+            className="flex-1 h-12 rounded-xl bg-brand-fill hover:bg-brand-fill-hover text-sm font-semibold text-on-fill transition-colors cursor-pointer disabled:opacity-60"
           >
             {saving ? 'Salvataggio…' : 'Salva'}
           </button>
         </div>
       </footer>
-    </div>
+    </div>,
+    document.body
   );
 };

@@ -206,13 +206,17 @@ export function getMonthGiorni(giorni: Giorno[], y: number, m: number): Giorno[]
   return giorni.filter((g) => g.anno === y && g.mese === m);
 }
 
+/** Totals of a month, or of its first `upToDay` days. */
 export function computeMonth(
   giorni: Giorno[],
   y: number,
   m: number,
-  settings: UserSettings
+  settings: UserSettings,
+  upToDay = 31
 ): MonthStats {
-  const gg = getMonthGiorni(giorni, y, m);
+  const gg = getMonthGiorni(giorni, y, m).filter(
+    (g) => Number(g.data.slice(8, 10)) <= upToDay
+  );
   let totOrd = 0;
   let totExtra = 0;
   let totRicavi = 0;
@@ -249,14 +253,28 @@ export function computeMonth(
   };
 }
 
+/**
+ * Last day to count when a month is compared with others, so that a month still open is never
+ * set against whole ones. Every comparison in the app uses this same day.
+ */
+export function comparisonDay(giorni: Giorno[], y: number, m: number, settings: UserSettings): number {
+  const now = new Date();
+  if (now.getFullYear() !== y || now.getMonth() + 1 !== m) return 31;
+  return getMonthGiorni(giorni, y, m)
+    .filter((g) => computeMonth([g], y, m, settings).totale > 0)
+    .reduce((last, g) => Math.max(last, Number(g.data.slice(8, 10))), now.getDate());
+}
+
 export function calculateBenchmark(
   giorni: Giorno[],
   curYear: number,
   curMonth: number,
   settings: UserSettings,
+  upToDay = 31,
   monthsBack = 12
 ): BenchmarkStats {
   let tot = 0;
+  let totToDay = 0;
   let cnt = 0;
   const base = new Date(curYear, curMonth - 1, 1, 12, 0, 0);
   for (let i = 1; i <= monthsBack; i++) {
@@ -265,10 +283,15 @@ export function calculateBenchmark(
     const data = computeMonth(giorni, c.getFullYear(), c.getMonth() + 1, settings);
     if (data.totale > 0) {
       tot += data.totale;
+      totToDay += computeMonth(giorni, c.getFullYear(), c.getMonth() + 1, settings, upToDay).totale;
       cnt++;
     }
   }
-  return { avgRicavi: cnt > 0 ? tot / cnt : 0, count: cnt };
+  return {
+    avgRicavi: cnt > 0 ? tot / cnt : 0,
+    avgToDay: cnt > 0 ? totToDay / cnt : 0,
+    count: cnt,
+  };
 }
 
 const EUR_FORMAT = new Intl.NumberFormat('it-IT', {
@@ -320,6 +343,7 @@ export function cleanNote(txt: string): string {
   return placeholders.includes(txt.trim()) ? '' : txt.trim();
 }
 
+/** `pm` and `bench.avgToDay` must stop at the same day as `cur` (see comparisonDay). */
 export function getMoodMessage(
   cur: MonthStats,
   pm: MonthStats,
@@ -335,11 +359,12 @@ export function getMoodMessage(
   const daysLeft = Math.max(0, daysInMonth - dayOfMonth);
   const phase = dayOfMonth <= 10 ? 'early' : dayOfMonth <= 20 ? 'mid' : 'late';
 
-  const vsAvg = bench.avgRicavi > 0 ? cur.totale - bench.avgRicavi : null;
+  const vsAvg = bench.avgRicavi > 0 ? cur.totale - bench.avgToDay : null;
   const vsPrev = pm.totale > 0 ? cur.totale - pm.totale : null;
   const isAheadAvg = vsAvg !== null && vsAvg >= 0;
   const isAheadPrev = vsPrev !== null && vsPrev >= 0;
-  const isPositive = isAheadAvg || isAheadPrev;
+  // The messages talk about the average: the previous month counts only until there is one
+  const isPositive = vsAvg !== null ? isAheadAvg : isAheadPrev;
 
   if (!isCurrentMonth) {
     if (cur.totale === 0 && cur.gg.length === 0) {
@@ -391,7 +416,7 @@ export function getMoodMessage(
         { icon: '🎬', text: 'Il mese è appena iniziato. Hai tutto il margine per superare la media.' },
         { icon: '🌱', text: `Inizio mese tranquillo. Ancora ${daysLeft} giorni per cambiare marcia.` },
         { icon: '☕', text: 'Nessuna fretta. I risultati si costruiscono giorno dopo giorno.' },
-        { icon: '📅', text: 'Usa lo Smart Planner qui sotto per distribuire gli straordinari senza stress.' },
+        { icon: '📅', text: 'Usa il piano per l’obiettivo qui sotto per distribuire gli straordinari senza stress.' },
       ],
       mid: [
         { icon: '⏳', text: `Siamo a metà mese. ${daysLeft} giorni per avvicinarti alla media storica.` },

@@ -1,44 +1,114 @@
 @import "tailwindcss";
 
 /*
- * Design tokens: every surface, border and font of the app comes from here.
- * Change a value once and the whole interface follows.
+ * Design tokens: every colour of the app comes from here, once per theme.
+ * `static` keeps them all in the CSS, because the charts read them from script.
+ *
+ * One meaning per colour, everywhere:
+ *   brand      what can be tapped, what is selected, today
+ *   ord        ordinary hours (the baseline, so a neutral)
+ *   extra      overtime hours
+ *   money      money earned or received
+ *   trasferta  business trips
+ *   ferie      vacation
+ *   danger     deleting, errors, less than before
+ * A plain name is for text and tints, `-mark` for dots and charts, `-fill` for solid
+ * surfaces under white text (`on-fill`).
  */
-@theme {
+@theme static {
   --color-app: #090c13;
   --color-panel: #0d1119;
   --color-surface: #121824;
   --color-surface-2: #1a2232;
   --color-surface-3: #232d42;
   --color-line: #1f2838;
-  --color-line-strong: #2b3650;
+  --color-line-strong: #34415e;
+  --color-track: #3d4a68; /* switch turned off */
+  --color-scrim: rgb(0 0 0 / 0.65);
+
+  --color-ink: #f8fafc;
+  --color-ink-2: #cbd5e1;
+  --color-muted: #94a3b8;
+  --color-faint: #8290a8;
+  --color-on-fill: #ffffff;
+
+  --color-brand: #60a5fa;
+  --color-brand-mark: #3b82f6;
+  --color-brand-fill: #2563eb;
+  --color-brand-fill-hover: #2f6bea;
+  --color-ord: #a9b8d0;
+  --color-ord-mark: #7486a3;
+  --color-extra: #fbbf24;
+  --color-extra-mark: #d98a06;
+  --color-money: #34d399;
+  --color-money-mark: #10b981;
+  --color-trasferta: #a78bfa;
+  --color-trasferta-mark: #8b5cf6;
+  --color-trasferta-fill: #7c3aed;
+  --color-ferie: #22d3ee;
+  --color-ferie-mark: #0891b2;
+  --color-ferie-fill: #0e7490;
+  --color-ferie-fill-hover: #0b8199;
+  --color-danger: #f87171;
+  --color-danger-fill: #dc2626;
+  --color-danger-fill-hover: #c81e1e;
+
+  /* Google's sign-in button: its brand rules give one version per theme */
+  --color-google: #131314;
+  --color-google-hover: #1f2023;
+  --color-google-line: #8e918f;
+  --color-google-ink: #e3e3e3;
 
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
-@layer base {
-  :root {
-    --bg: var(--color-app);
-    --bg2: var(--color-panel);
-    --card: var(--color-surface);
-    --card2: var(--color-surface-2);
-    --border: var(--color-line);
-    --accent: #3b82f6;
-    --accent2: #60a5fa;
-    --gold: #f59e0b;
-    --green: #10b981;
-    --red: #ef4444;
-    --purple: #a855f7;
-    --cyan: #06b6d4;
-    --muted: #64748b;
-    --text: #e2e8f0;
-    --text2: #94a3b8;
-  }
+:root {
+  color-scheme: dark;
+}
 
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --color-app: #f3f5f9;
+  --color-panel: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-2: #edf0f6;
+  --color-surface-3: #dfe5ef;
+  --color-line: #e0e5ee;
+  --color-line-strong: #bcc6d6;
+  --color-track: #aab5c6;
+  --color-scrim: rgb(15 23 42 / 0.45);
+
+  --color-ink: #0f172a;
+  --color-ink-2: #334155;
+  --color-muted: #55637a;
+  --color-faint: #616e84;
+
+  --color-brand: #1d4ed8;
+  --color-brand-mark: #2563eb;
+  --color-brand-fill-hover: #1d4ed8;
+  --color-ord: #47597a;
+  --color-ord-mark: #8494ad;
+  --color-extra: #8f5400;
+  --color-extra-mark: #c27803;
+  --color-money: #04714f;
+  --color-money-mark: #059669;
+  --color-trasferta: #6d28d9;
+  --color-trasferta-mark: #7c3aed;
+  --color-ferie: #0e6d87;
+  --color-danger: #c01c1c;
+
+  --color-google: #ffffff;
+  --color-google-hover: #f3f5f9;
+  --color-google-line: #747775;
+  --color-google-ink: #1f1f1f;
+}
+
+@layer base {
   html,
   body {
-    background-color: var(--bg);
-    color: var(--text);
+    background-color: var(--color-app);
+    color: var(--color-ink);
     font-family: var(--font-sans);
     font-feature-settings: 'cv11', 'ss01';
     overscroll-behavior-y: none;
@@ -73,7 +143,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid rgb(59 130 246 / 0.7);
+    outline: 2px solid var(--color-brand);
     outline-offset: 2px;
   }
 
@@ -84,7 +154,6 @@
    */
   input[type='date'],
   input[type='time'] {
-    color-scheme: dark;
     -webkit-appearance: none;
     appearance: none;
     display: block;
@@ -163,7 +232,7 @@
   left: 0;
   right: 0;
   height: max(12px, env(safe-area-inset-top, 0px));
-  background-color: var(--bg);
+  background-color: var(--color-app);
 }
 
 /* Bars behave like native ones: no text selection or long-press callout */
@@ -173,6 +242,13 @@
   -webkit-touch-callout: none;
 }
 
+/* The one card that stands out: a breath of the earnings colour behind the main number */
+.hero-card {
+  background:
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--color-money-mark) 14%, transparent), transparent 60%),
+    var(--color-surface);
+}
+
 /* Subtle scrollbar hiding for horizontal filter strips */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
@@ -180,6 +256,114 @@
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* ─── Motion ─── */
+
+/* Page change: a short slide from the side of the tab just opened */
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--page-from, 0));
+  }
+}
+.page-in {
+  animation: page-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes slide-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes slide-down {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+/* Panels and full-screen pages. Closing lasts EXIT_MS in useOverlay.ts */
+.sheet-backdrop {
+  animation: fade-in 200ms ease-out;
+}
+.sheet-panel,
+.page-panel {
+  animation: slide-up 320ms cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+.sheet-backdrop[data-closing] {
+  animation: fade-out 220ms ease-in forwards;
+  pointer-events: none;
+}
+.sheet-backdrop[data-closing] > .sheet-panel,
+.page-panel[data-closing] {
+  animation: slide-down 220ms ease-in forwards;
+  pointer-events: none;
+}
+@media (min-width: 40rem) {
+  .sheet-panel {
+    animation: pop-in 180ms ease-out;
+  }
+  .sheet-backdrop[data-closing] > .sheet-panel {
+    animation: pop-out 180ms ease-in forwards;
+  }
+}
+
+/* Height from 0 to the content's own, without measuring it */
+.reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.reveal[data-open] {
+  grid-template-rows: 1fr;
+}
+
+/* Save confirmation: the message drops in, then the check draws itself */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.96);
+  }
+}
+@keyframes draw-check {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.toast-in {
+  animation: toast-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.draw-check {
+  stroke-dasharray: 1;
+  animation: draw-check 320ms 140ms ease-out backwards;
+}
+.pop-in {
+  animation: pop-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1.4);
 }
 
 /* Confetti animation for celebrating received payments */
@@ -202,5 +386,17 @@
   .animate-confetti {
     animation: none;
     display: none;
+  }
+  .page-in,
+  .page-panel,
+  .sheet-backdrop,
+  .sheet-panel,
+  .toast-in,
+  .draw-check,
+  .pop-in {
+    animation: none !important;
+  }
+  .reveal {
+    transition: none;
   }
 }

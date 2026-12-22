@@ -27,6 +27,7 @@ import {
   ricavoExtra,
   toLocalISO,
 } from '../utils/calculations';
+import { dayMarkClass } from '../utils/dayMark';
 
 interface AddDayViewProps {
   giorni: Giorno[];
@@ -43,7 +44,7 @@ interface AddDayViewProps {
     danger: boolean,
     onConfirm: () => void
   ) => void;
-  onToast: (msg: string, isErr?: boolean) => void;
+  onToast: (msg: string, isErr?: boolean, isInfo?: boolean) => void;
 }
 
 export const AddDayView: React.FC<AddDayViewProps> = ({
@@ -389,8 +390,8 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="font-display text-2xl font-bold text-white">Aggiungi giornata</h1>
-        <p className="text-xs text-slate-400 mt-1">
+        <h1 className="font-display text-2xl font-bold text-ink">Aggiungi giornata</h1>
+        <p className="text-xs text-muted mt-1">
           Tocca un giorno libero per registrarlo, o un giorno già registrato per vederne il riepilogo
         </p>
       </div>
@@ -401,31 +402,31 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
         <div className="lg:col-span-6 space-y-4">
           {/* Month Summary Strip */}
           <div className="rounded-2xl bg-surface border border-line p-4">
-            <div className="text-xs text-slate-400 mb-3">
-              Riepilogo <strong className="text-slate-200">{MONTHS_IT[calMonth - 1]} {calYear}</strong>
+            <div className="text-xs text-muted mb-3">
+              Riepilogo <strong className="text-ink-2">{MONTHS_IT[calMonth - 1]} {calYear}</strong>
             </div>
             <div className="grid grid-cols-4 gap-2 text-center">
               <div>
-                <div className="text-[11px] text-slate-400">Giorni</div>
-                <div className="font-num text-lg font-bold text-white mt-0.5">
+                <div className="text-[11px] text-muted">Giorni</div>
+                <div className="font-num text-lg font-bold text-ink mt-0.5">
                   {monthSummary.giorniContati}
                 </div>
               </div>
               <div className="border-l border-line">
-                <div className="text-[11px] text-slate-400">Ordinarie</div>
-                <div className="font-num text-lg font-bold text-blue-400 mt-0.5">
+                <div className="text-[11px] text-muted">Ordinarie</div>
+                <div className="font-num text-lg font-bold text-ord mt-0.5">
                   {fmtHours(monthSummary.ord)}h
                 </div>
               </div>
               <div className="border-l border-line">
-                <div className="text-[11px] text-slate-400">Extra</div>
-                <div className="font-num text-lg font-bold text-amber-400 mt-0.5">
+                <div className="text-[11px] text-muted">Extra</div>
+                <div className="font-num text-lg font-bold text-extra mt-0.5">
                   {fmtHours(monthSummary.extra)}h
                 </div>
               </div>
               <div className="border-l border-line">
-                <div className="text-[11px] text-slate-400">Ferie</div>
-                <div className="font-num text-lg font-bold text-cyan-400 mt-0.5">
+                <div className="text-[11px] text-muted">Ferie</div>
+                <div className="font-num text-lg font-bold text-ferie mt-0.5">
                   {monthSummary.ferie}
                 </div>
               </div>
@@ -435,8 +436,8 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
           <div className="rounded-2xl bg-surface border border-line p-4 sm:p-5">
             {/* Multi-select mode switch */}
             <div className="flex items-center justify-between pb-4 mb-4 border-b border-line">
-              <span className="flex items-center gap-2 text-xs font-medium text-slate-300">
-                <Layers className="h-4 w-4 text-slate-400" />
+              <span className="flex items-center gap-2 text-xs font-medium text-ink-2">
+                <Layers className="h-4 w-4 text-muted" />
                 Seleziona un intervallo di giorni
               </span>
               <button
@@ -451,11 +452,11 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
                     setRangeEnd(null);
                     setShowRangeHoursPicker(false);
                   } else {
-                    onToast('Tocca due date sul calendario per selezionare un intervallo');
+                    onToast('Tocca due date sul calendario per selezionare un intervallo', false, true);
                   }
                 }}
                 className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer ${
-                  multiSelectMode ? 'bg-cyan-500' : 'bg-surface-2 border border-line'
+                  multiSelectMode ? 'bg-brand-fill' : 'bg-track'
                 }`}
               >
                 <span
@@ -472,13 +473,13 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
                 type="button"
                 aria-label="Mese precedente"
                 onClick={() => changeCalMonth(-1)}
-                className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-slate-200 cursor-pointer"
+                className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-ink-2 cursor-pointer"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
 
               <div className="flex items-center gap-2">
-                <span className="text-base font-semibold text-white">
+                <span className="text-base font-semibold text-ink">
                   {MONTHS_IT[calMonth - 1]} {calYear}
                 </span>
                 <button
@@ -489,7 +490,7 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
                     setCalMonth(now.getMonth() + 1);
                     setSelectedDate(todayIso);
                   }}
-                  className="px-2 py-1 rounded-lg bg-surface-2 hover:bg-surface-3 text-[11px] font-medium text-slate-300 cursor-pointer"
+                  className="px-2 py-1 rounded-lg bg-surface-2 hover:bg-surface-3 text-[11px] font-medium text-ink-2 cursor-pointer"
                 >
                   Oggi
                 </button>
@@ -499,14 +500,14 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
                 type="button"
                 aria-label="Mese successivo"
                 onClick={() => changeCalMonth(1)}
-                className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-slate-200 cursor-pointer"
+                className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-ink-2 cursor-pointer"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
             </div>
 
             {/* Weekday header */}
-            <div className="grid grid-cols-7 gap-1.5 mb-2 text-center text-[11px] font-semibold text-slate-500">
+            <div className="grid grid-cols-7 gap-1.5 mb-2 text-center text-[11px] font-semibold text-faint">
               {['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'].map((d) => (
                 <div key={d}>{d}</div>
               ))}
@@ -521,7 +522,6 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
 
                 const iso = cell.iso;
                 const isFuture = iso > todayIso;
-                const isHol = isFestivo(iso);
                 const rec = giorniByDate.get(iso);
 
                 const inRange = Boolean(
@@ -530,16 +530,7 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
                 const isRangeEdge = iso === rangeStart || iso === rangeEnd;
                 const isSelected = !rangeStart && iso === selectedDate;
 
-                let dotColor = 'bg-transparent';
-                if (rec) {
-                  if (rec.is_ferie) dotColor = 'bg-cyan-400';
-                  else {
-                    const c = calcExtra(rec.ore_totali, rec.is_sabato, false, settings, rec.data);
-                    dotColor = c.straordinarie > 0 ? 'bg-amber-400' : 'bg-blue-500';
-                  }
-                } else if (isHol) {
-                  dotColor = 'bg-purple-500';
-                }
+                const dotColor = dayMarkClass(iso, rec, settings);
 
                 return (
                   <button
@@ -548,12 +539,12 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
                     onClick={() => handleCalendarTap(iso)}
                     className={`aspect-square min-h-[42px] flex flex-col items-center justify-center gap-1 rounded-xl border text-xs transition-all cursor-pointer ${
                       isRangeEdge
-                        ? 'bg-cyan-500 border-cyan-400 text-slate-950 font-extrabold'
+                        ? 'bg-brand-fill border-brand text-on-fill font-extrabold'
                         : inRange
-                          ? 'bg-cyan-500/20 border-cyan-500/60 text-white'
+                          ? 'bg-brand/20 border-brand/60 text-ink'
                           : isSelected
-                            ? 'bg-blue-600/25 border-blue-500 text-white shadow-sm shadow-blue-500/20'
-                            : 'bg-app/70 border-line text-slate-200 hover:border-blue-500/50'
+                            ? 'bg-brand/25 border-brand text-ink shadow-sm shadow-brand/20'
+                            : 'bg-app/70 border-line text-ink-2 hover:border-brand/50'
                     } ${isFuture && !isRangeEdge && !inRange ? 'opacity-50' : ''}`}
                   >
                     <span className="font-num font-bold leading-none">{cell.day}</span>
@@ -565,15 +556,15 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
 
             {/* Range Selection Action Banner */}
             {multiSelectMode && rangeStart && (
-              <div className="mt-4 rounded-xl bg-cyan-500/10 border border-cyan-500/40 p-4 space-y-3">
+              <div className="mt-4 rounded-xl bg-brand/10 border border-brand/40 p-4 space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="text-xs font-bold text-cyan-300">
+                    <div className="text-xs font-bold text-brand">
                       {rangeEnd
                         ? `Intervallo: ${formatItalianDate(rangeStart)} → ${formatItalianDate(rangeEnd)}`
                         : `Data iniziale: ${formatItalianDate(rangeStart)}`}
                     </div>
-                    <div className="text-[11px] text-slate-300 mt-0.5">
+                    <div className="text-[11px] text-ink-2 mt-0.5">
                       {rangeSummary
                         ? `${rangeSummary.valid} giorni selezionabili${rangeSummary.excluded > 0 ? ` · ${rangeSummary.excluded} domeniche/festivi esclusi` : ''}`
                         : "Tocca una seconda data per chiudere l'intervallo."}
@@ -587,7 +578,7 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
                       setRangeEnd(null);
                       setShowRangeHoursPicker(false);
                     }}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-white cursor-pointer"
+                    className="p-1.5 rounded-lg text-muted hover:text-ink cursor-pointer"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -598,7 +589,7 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
                     <button
                       type="button"
                       onClick={() => applyRangeAction('ferie')}
-                      className="flex-1 min-h-[40px] rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition-colors cursor-pointer"
+                      className="flex-1 min-h-[40px] rounded-xl bg-ferie-fill hover:bg-ferie-fill-hover text-on-fill text-xs font-semibold transition-colors cursor-pointer"
                     >
                       Segna Ferie
                     </button>
@@ -608,7 +599,7 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
                         setRangeCustomHours(String(settings.ore_ordinarie || 8));
                         setShowRangeHoursPicker(true);
                       }}
-                      className="flex-1 min-h-[40px] rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition-colors cursor-pointer"
+                      className="flex-1 min-h-[40px] rounded-xl bg-brand-fill hover:bg-brand-fill-hover text-on-fill text-xs font-semibold transition-colors cursor-pointer"
                     >
                       Segna Lavoro
                     </button>
@@ -616,8 +607,8 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
                 )}
 
                 {rangeEnd && showRangeHoursPicker && (
-                  <div className="space-y-2.5 pt-2 border-t border-cyan-500/20">
-                    <div className="text-[11px] text-slate-300 font-medium">
+                  <div className="space-y-2.5 pt-2 border-t border-brand/20">
+                    <div className="text-[11px] text-ink-2 font-medium">
                       Ore per ciascun giorno selezionato:
                     </div>
                     <div className="grid grid-cols-5 gap-1.5">
@@ -628,8 +619,8 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
                           onClick={() => setRangeCustomHours(String(v))}
                           className={`min-h-[36px] rounded-lg text-xs font-num font-bold border cursor-pointer ${
                             parseFloat(rangeCustomHours) === v
-                              ? 'bg-blue-600 border-blue-500 text-white'
-                              : 'bg-app border-line text-slate-300'
+                              ? 'bg-brand-fill border-brand text-on-fill'
+                              : 'bg-app border-line text-ink-2'
                           }`}
                         >
                           {v}
@@ -644,7 +635,7 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
                         max="24"
                         value={rangeCustomHours}
                         onChange={(e) => setRangeCustomHours(e.target.value)}
-                        className="flex-1 min-h-[40px] rounded-xl bg-app border border-line px-3 text-sm font-num text-white"
+                        className="flex-1 min-h-[40px] rounded-xl bg-app border border-line px-3 text-sm font-num text-ink"
                       />
                       <button
                         type="button"
@@ -656,7 +647,7 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
                           }
                           applyRangeAction('lavoro', v);
                         }}
-                        className="px-4 min-h-[40px] rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold cursor-pointer"
+                        className="px-4 min-h-[40px] rounded-xl bg-brand-fill hover:bg-brand-fill-hover text-on-fill text-xs font-semibold cursor-pointer"
                       >
                         Applica
                       </button>
@@ -674,8 +665,8 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
           <div ref={dayCardRef} className="rounded-2xl bg-surface border border-line p-5 scroll-mb-24">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <div className="text-xs text-slate-400">Giorno selezionato</div>
-                <div className="text-base font-semibold text-white capitalize truncate mt-0.5">
+                <div className="text-xs text-muted">Giorno selezionato</div>
+                <div className="text-base font-semibold text-ink capitalize truncate mt-0.5">
                   {new Date(`${selectedDate}T12:00:00`).toLocaleDateString('it-IT', {
                     weekday: 'long',
                     day: 'numeric',
@@ -689,7 +680,7 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
                     type="button"
                     onClick={() => setEditorOpen(true)}
                     aria-label="Modifica giornata"
-                    className="h-10 w-10 flex items-center justify-center rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-slate-200 cursor-pointer"
+                    className="h-10 w-10 flex items-center justify-center rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-ink-2 cursor-pointer"
                   >
                     <Pencil className="h-4 w-4" />
                   </button>
@@ -697,7 +688,7 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
                     type="button"
                     onClick={() => onAskDeleteDay(selectedDate)}
                     aria-label="Elimina giornata"
-                    className="h-10 w-10 flex items-center justify-center rounded-xl bg-surface-2 hover:bg-rose-500/15 border border-line text-rose-400 cursor-pointer"
+                    className="h-10 w-10 flex items-center justify-center rounded-xl bg-surface-2 hover:bg-danger/15 border border-line text-danger cursor-pointer"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -709,31 +700,31 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
               <>
                 <div className="mt-4 grid grid-cols-2 gap-2">
                   <div className="rounded-xl bg-app/60 border border-line px-4 py-3">
-                    <div className="text-[11px] text-slate-500">Ore totali</div>
-                    <div className="font-num text-2xl font-bold text-white mt-0.5">
+                    <div className="text-[11px] text-faint">Ore totali</div>
+                    <div className="font-num text-2xl font-bold text-ink mt-0.5">
                       {existingDay.is_ferie ? 'Ferie' : `${fmtHours(existingDay.ore_totali)}h`}
                     </div>
                   </div>
                   <div className="rounded-xl bg-app/60 border border-line px-4 py-3">
-                    <div className="text-[11px] text-slate-500">Straordinari</div>
+                    <div className="text-[11px] text-faint">Straordinari</div>
                     <div
                       className={`font-num text-2xl font-bold mt-0.5 ${
-                        selectedSummary.extra > 0 ? 'text-amber-300' : 'text-white'
+                        selectedSummary.extra > 0 ? 'text-extra' : 'text-ink'
                       }`}
                     >
                       {fmtHours(selectedSummary.extra)}h
                     </div>
                   </div>
                 </div>
-                <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-400">
+                <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted">
                   {selectedSummary.total > 0 && (
-                    <span className="font-num text-emerald-300 font-semibold">
+                    <span className="font-num text-money font-semibold">
                       € {fmtEur(selectedSummary.total)} extra
                     </span>
                   )}
                   {existingDay.is_trasferta && !existingDay.is_ferie && (
                     <span className="inline-flex items-center gap-1">
-                      <Plane className="h-3.5 w-3.5 text-blue-400" />
+                      <Plane className="h-3.5 w-3.5 text-trasferta" />
                       Trasferta {existingDay.tariffa_trasferta === 'extra_ue' ? 'Extra UE' : existingDay.tariffa_trasferta === 'europa' ? 'Europa' : 'Italia'}
                     </span>
                   )}
@@ -742,11 +733,11 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
               </>
             ) : (
               <div className="mt-4">
-                <p className="text-sm text-slate-400">Nessuna ora registrata per questo giorno.</p>
+                <p className="text-sm text-muted">Nessuna ora registrata per questo giorno.</p>
                 <button
                   type="button"
                   onClick={() => setEditorOpen(true)}
-                  className="mt-3 w-full h-12 inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-semibold text-white transition-colors cursor-pointer"
+                  className="mt-3 w-full h-12 inline-flex items-center justify-center gap-2 rounded-xl bg-brand-fill hover:bg-brand-fill-hover text-sm font-semibold text-on-fill transition-colors cursor-pointer"
                 >
                   <Plus className="h-4 w-4" />
                   Registra giornata
@@ -759,7 +750,7 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
           <div
             className={`rounded-2xl border transition-colors ${
               rapidExpanded
-                ? 'bg-blue-950/20 border-blue-500/50'
+                ? 'bg-surface border-brand/50'
                 : 'bg-surface border-line'
             }`}
           >
@@ -769,13 +760,13 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
               className="w-full min-h-[56px] px-5 py-4 flex items-center justify-between text-left cursor-pointer"
             >
               <div className="flex items-center gap-2.5">
-                <Zap className="h-4.5 w-4.5 text-amber-400 shrink-0" />
-                <span className="font-display text-sm font-bold text-white">
+                <Zap className="h-4.5 w-4.5 text-brand shrink-0" />
+                <span className="font-display text-sm font-bold text-ink">
                   Completamento ore veloce
                 </span>
               </div>
               <ChevronDown
-                className={`h-4 w-4 text-slate-400 transition-transform ${
+                className={`h-4 w-4 text-muted transition-transform ${
                   rapidExpanded ? 'rotate-180' : ''
                 }`}
               />
@@ -783,33 +774,33 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
 
             {rapidExpanded && (
               <div className="px-5 pb-5 space-y-4 border-t border-line pt-4">
-                <div className="flex items-center justify-between rounded-xl bg-blue-500/10 border border-blue-500/25 px-3 py-2">
+                <div className="flex items-center justify-between rounded-xl bg-brand/10 border border-brand/25 px-3 py-2">
                   <button
                     type="button"
                     onClick={() => changeCalMonth(-1)}
-                    className="p-1.5 text-blue-400 hover:text-white cursor-pointer"
+                    className="p-1.5 text-brand hover:text-ink cursor-pointer"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
-                  <span className="text-xs font-bold text-blue-300">
+                  <span className="text-xs font-bold text-brand">
                     Mese target: {MONTHS_IT[calMonth - 1]} {calYear}
                   </span>
                   <button
                     type="button"
                     onClick={() => changeCalMonth(1)}
-                    className="p-1.5 text-blue-400 hover:text-white cursor-pointer"
+                    className="p-1.5 text-brand hover:text-ink cursor-pointer"
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>
                 </div>
 
-                <p className="text-xs text-slate-400 leading-relaxed">
+                <p className="text-xs text-muted leading-relaxed">
                   Distribuisce automaticamente le ore straordinarie sui giorni feriali del mese
                   (escluse domeniche, festivi e ferie), dando priorità ai giorni senza straordinari.
                 </p>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1.5">
+                  <label className="block text-xs font-medium text-muted mb-1.5">
                     Ore straordinarie totali da distribuire
                   </label>
                   <input
@@ -819,16 +810,16 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
                     placeholder="es. 25"
                     value={rapidOreTot}
                     onChange={(e) => setRapidOreTot(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl bg-app border border-line px-3.5 text-sm font-num text-white"
+                    className="w-full min-h-[44px] rounded-xl bg-app border border-line px-3.5 text-sm font-num text-ink"
                   />
                 </div>
 
-                <label className="flex items-center gap-2.5 text-xs text-slate-300 cursor-pointer">
+                <label className="flex items-center gap-2.5 text-xs text-ink-2 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={rapidInclSab}
                     onChange={(e) => setRapidInclSab(e.target.checked)}
-                    className="h-4 w-4 accent-blue-500 rounded"
+                    className="h-4 w-4 accent-brand rounded"
                   />
                   <span>Includi anche i Sabati</span>
                 </label>
@@ -836,17 +827,17 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
                 {rapidInclSab && (
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs text-slate-400 mb-1">N° Sabati</label>
+                      <label className="block text-xs text-muted mb-1">N° Sabati</label>
                       <input
                         type="number"
                         min="0"
                         value={rapidNumSab}
                         onChange={(e) => setRapidNumSab(e.target.value)}
-                        className="w-full min-h-[42px] rounded-xl bg-app border border-line px-3 text-sm font-num text-white"
+                        className="w-full min-h-[42px] rounded-xl bg-app border border-line px-3 text-sm font-num text-ink"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs text-slate-400 mb-1">Ore per Sabato</label>
+                      <label className="block text-xs text-muted mb-1">Ore per Sabato</label>
                       <input
                         type="number"
                         step="0.5"
@@ -854,58 +845,58 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
                         max="24"
                         value={rapidOreSab}
                         onChange={(e) => setRapidOreSab(e.target.value)}
-                        className="w-full min-h-[42px] rounded-xl bg-app border border-line px-3 text-sm font-num text-white"
+                        className="w-full min-h-[42px] rounded-xl bg-app border border-line px-3 text-sm font-num text-ink"
                       />
                     </div>
                   </div>
                 )}
 
                 {rapidPlan && 'error' in rapidPlan && (
-                  <div className="rounded-xl bg-red-500/10 border border-red-500/30 p-3 text-xs text-red-300">
+                  <div className="rounded-xl bg-danger/10 border border-danger/30 p-3 text-xs text-danger">
                     {rapidPlan.error}
                   </div>
                 )}
 
                 {rapidPlan && !('error' in rapidPlan) && (
                   <div className="rounded-xl bg-app border border-line p-4 space-y-2.5 text-xs">
-                    <div className="font-semibold text-blue-400">Piano di distribuzione</div>
+                    <div className="font-semibold text-brand">Piano di distribuzione</div>
                     {rapidPlan.isOverwriting && (
-                      <div className="rounded-lg bg-amber-500/10 border border-amber-500/25 p-2.5 text-[11px] text-amber-300">
+                      <div className="rounded-lg bg-surface-2 border border-line p-2.5 text-[11px] text-ink-2">
                         Nessun giorno base libero: le ore verranno sommate ai record esistenti.
                       </div>
                     )}
                     {rapidPlan.hasExistingExtraSkipped && (
-                      <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/25 p-2.5 text-[11px] text-emerald-300">
+                      <div className="rounded-lg bg-surface-2 border border-line p-2.5 text-[11px] text-ink-2">
                         Priorità applicata ai giorni senza straordinari.
                       </div>
                     )}
-                    <div className="space-y-1 text-slate-300">
+                    <div className="space-y-1 text-ink-2">
                       {rapidPlan.countH2 > 0 && (
                         <div>
-                          • <strong className="text-white">{rapidPlan.countH2}</strong> giorni: +
-                          <span className="font-num text-white">{fmtHours(rapidPlan.h2)}h</span> extra
+                          • <strong className="text-ink">{rapidPlan.countH2}</strong> giorni: +
+                          <span className="font-num text-ink">{fmtHours(rapidPlan.h2)}h</span> extra
                         </div>
                       )}
                       {rapidPlan.countH1 > 0 && (
                         <div>
-                          • <strong className="text-white">{rapidPlan.countH1}</strong> giorni: +
-                          <span className="font-num text-white">{fmtHours(rapidPlan.h1)}h</span> extra
+                          • <strong className="text-ink">{rapidPlan.countH1}</strong> giorni: +
+                          <span className="font-num text-ink">{fmtHours(rapidPlan.h1)}h</span> extra
                         </div>
                       )}
                       {rapidPlan.sabatiCount > 0 && (
                         <div>
-                          • <strong className="text-white">{rapidPlan.sabatiCount}</strong> sabati da{' '}
-                          <span className="font-num text-white">
+                          • <strong className="text-ink">{rapidPlan.sabatiCount}</strong> sabati da{' '}
+                          <span className="font-num text-ink">
                             {fmtHours(rapidPlan.oreTotaliSabato)}h
                           </span>
                         </div>
                       )}
                     </div>
                     <div className="pt-2 border-t border-line flex justify-between font-num">
-                      <span className="text-blue-400 font-bold">
+                      <span className="text-extra font-bold">
                         +{fmtHours(rapidPlan.totExtraEffettivi)}h extra
                       </span>
-                      <span className="text-white font-bold">{rapidPlan.totGiorni} giorni</span>
+                      <span className="text-ink font-bold">{rapidPlan.totGiorni} giorni</span>
                     </div>
                   </div>
                 )}
@@ -914,7 +905,7 @@ export const AddDayView: React.FC<AddDayViewProps> = ({
                   type="button"
                   onClick={executeRapidFill}
                   disabled={!rapidPlan || 'error' in rapidPlan}
-                  className="w-full min-h-[44px] rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm transition-colors cursor-pointer disabled:opacity-40"
+                  className="w-full min-h-[44px] rounded-xl bg-brand-fill hover:bg-brand-fill-hover text-on-fill font-semibold text-sm transition-colors cursor-pointer disabled:opacity-40"
                 >
                   Genera e Salva nel Cloud
                 </button>

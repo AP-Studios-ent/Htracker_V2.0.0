@@ -27,8 +27,8 @@ export function SegmentedToggle<T extends string>({
           onClick={() => onChange(o.value)}
           className={`min-h-[36px] px-3 rounded-[10px] text-xs font-semibold transition-colors cursor-pointer ${
             o.value === value
-              ? 'bg-surface-3 text-white'
-              : 'text-slate-400 hover:text-slate-200'
+              ? 'bg-surface-3 text-ink'
+              : 'text-muted hover:text-ink-2'
           }`}
         >
           {o.label}

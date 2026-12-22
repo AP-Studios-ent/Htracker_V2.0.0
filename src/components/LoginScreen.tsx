@@ -12,26 +12,26 @@ interface LoginScreenProps {
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, authError, loading }) => {
   return (
-    <div className="min-h-dvh bg-app text-slate-100 flex flex-col items-center justify-center pt-safe pb-safe px-safe relative overflow-hidden">
+    <div className="min-h-dvh bg-app text-ink flex flex-col items-center justify-center pt-safe pb-safe px-safe relative overflow-hidden">
       {/* Subtle radial atmosphere */}
       <div
         className="pointer-events-none fixed inset-0"
         style={{
           background:
-            'radial-gradient(circle at 50% 0%, rgba(37, 99, 235, 0.14) 0%, rgba(11, 15, 26, 0) 55%)',
+            'radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--color-brand-fill) 14%, transparent) 0%, transparent 55%)',
         }}
       />
 
       <div className="relative z-10 w-full max-w-md px-5 py-10">
         {/* Brand mark */}
         <div className="flex flex-col items-center text-center mb-8">
-          <div className="mb-5 rounded-[28px] p-3 bg-surface border border-line shadow-2xl shadow-blue-950/40">
+          <div className="mb-5 rounded-[28px] p-3 bg-surface border border-line shadow-2xl shadow-brand/40">
             <BrandLogo size={84} />
           </div>
-          <h1 className="font-display text-4xl font-extrabold tracking-tight text-white text-balance">
-            h<span className="text-blue-500">Tracker</span>
+          <h1 className="font-display text-4xl font-extrabold tracking-tight text-ink text-balance">
+            h<span className="text-brand">Tracker</span>
           </h1>
-          <p className="mt-2 text-sm text-slate-400 max-w-xs text-balance">
+          <p className="mt-2 text-sm text-muted max-w-xs text-balance">
             Gestione professionale di ore lavorative, straordinari, trasferte, ferie e pagamenti in cloud.
           </p>
         </div>
@@ -40,36 +40,36 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, authError, lo
         <div className="rounded-3xl bg-surface border border-line p-6 sm:p-8 shadow-2xl">
           <div className="space-y-4 mb-7">
             <div className="flex items-start gap-3.5">
-              <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-500/10 text-blue-400">
+              <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand">
                 <Cloud className="h-4.5 w-4.5" />
               </div>
               <div>
-                <div className="text-sm font-semibold text-white">Multi-dispositivo & Cloud Firebase</div>
-                <div className="text-xs text-slate-400 mt-0.5">
+                <div className="text-sm font-semibold text-ink">Multi-dispositivo & Cloud Firebase</div>
+                <div className="text-xs text-muted mt-0.5">
                   Sincronizzazione istantanea e sicura su smartphone e desktop con il tuo account Google.
                 </div>
               </div>
             </div>
 
             <div className="flex items-start gap-3.5">
-              <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400">
+              <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand">
                 <FileSpreadsheet className="h-4.5 w-4.5" />
               </div>
               <div>
-                <div className="text-sm font-semibold text-white">Migrazione da Google Sheets</div>
-                <div className="text-xs text-slate-400 mt-0.5">
+                <div className="text-sm font-semibold text-ink">Migrazione da Google Sheets</div>
+                <div className="text-xs text-muted mt-0.5">
                   Importa il CSV della vecchia versione senza perdere dati né creare duplicati.
                 </div>
               </div>
             </div>
 
             <div className="flex items-start gap-3.5">
-              <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-400">
+              <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand">
                 <Smartphone className="h-4.5 w-4.5" />
               </div>
               <div>
-                <div className="text-sm font-semibold text-white">Installabile su Schermata Home</div>
-                <div className="text-xs text-slate-400 mt-0.5">
+                <div className="text-sm font-semibold text-ink">Installabile su Schermata Home</div>
+                <div className="text-xs text-muted mt-0.5">
                   Esperienza nativa PWA per iOS e Android, sempre pronta anche offline.
                 </div>
               </div>
@@ -77,7 +77,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, authError, lo
           </div>
 
           {authError && (
-            <div className="mb-4 rounded-xl bg-red-500/10 border border-red-500/30 px-4 py-3 text-xs text-red-300 leading-relaxed">
+            <div className="mb-4 rounded-xl bg-danger/10 border border-danger/30 px-4 py-3 text-xs text-danger leading-relaxed">
               {authError}
             </div>
           )}
@@ -86,7 +86,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, authError, lo
             type="button"
             onClick={onLogin}
             disabled={loading}
-            className="w-full min-h-[48px] flex items-center justify-center gap-3 rounded-xl bg-white hover:bg-slate-100 active:scale-[0.99] text-slate-900 font-semibold text-sm px-5 py-3 shadow-lg transition-all cursor-pointer disabled:opacity-60"
+            className="w-full min-h-[48px] flex items-center justify-center gap-3 rounded-xl bg-google hover:bg-google-hover border border-google-line active:scale-[0.99] text-google-ink font-semibold text-sm px-5 py-3 shadow-lg transition-all cursor-pointer disabled:opacity-60"
           >
             <svg className="h-5 w-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
               <path
@@ -109,15 +109,15 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, authError, lo
             <span>{loading ? 'Accesso in corso…' : 'Accedi con Google'}</span>
           </button>
 
-          <div className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-slate-400">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+          <div className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-muted">
+            <ShieldCheck className="h-3.5 w-3.5 text-muted shrink-0" />
             <span>Dati privati isolati per account su Firestore</span>
           </div>
         </div>
 
         <div className="mt-5 flex flex-col items-center gap-3">
           <PWAInstallButton variant="compact" />
-          <div className="text-[11px] text-slate-500 font-medium">
+          <div className="text-[11px] text-faint font-medium">
             hTracker {APP_VERSION} · AP Studios
           </div>
         </div>

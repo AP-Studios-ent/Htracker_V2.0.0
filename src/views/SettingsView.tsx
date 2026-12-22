@@ -1,16 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import type { User } from 'firebase/auth';
-import {
-  Check,
-  Download,
-  LogOut,
-  Upload,
-} from 'lucide-react';
+import { Clock, Download, History, LogOut, Plane, Smartphone, Upload, UserRound, Zap } from 'lucide-react';
 import type { UserSettings } from '../types/htracker';
 import { RATE_KEYS, type RateKey } from '../types/htracker';
 import type { RateChangeScope } from '../firebase/useHTrackerData';
 import { APP_VERSION, fmtEur, fmtHours, formatItalianDate, getInitials } from '../utils/calculations';
 import { RateScopeModal } from '../components/Modals';
+import { InstallGuide } from '../components/InstallGuide';
+import { PWAInstallButton } from '../components/PWAInstallButton';
+import { SettingsGroup, SettingsRow } from '../components/SettingsList';
+import { Sheet } from '../components/Sheet';
+import { SyncStatus } from '../components/SyncStatus';
+import { ThemePicker } from '../components/ThemePicker';
 
 const RATE_LABELS: Record<RateKey, { label: string; fmt: (n: number) => string }> = {
   ore_ordinarie: { label: 'Ore ordinarie / giorno', fmt: (n) => `${fmtHours(n)}h` },
@@ -20,9 +21,74 @@ const RATE_LABELS: Record<RateKey, { label: string; fmt: (n: number) => string }
   trasferta_europa: { label: 'Trasferta Europa', fmt: (n) => `€ ${fmtEur(n)}` },
   trasferta_extra_ue: { label: 'Trasferta Extra UE', fmt: (n) => `€ ${fmtEur(n)}` },
 };
-import { SyncStatus } from '../components/SyncStatus';
-import { PWAInstallButton } from '../components/PWAInstallButton';
-import { InstallGuide } from '../components/InstallGuide';
+
+type ProfileKey = 'nome_utente' | 'full_nome' | 'cognome_utente' | 'email_report';
+type FieldKey = RateKey | ProfileKey;
+
+interface Field {
+  key: FieldKey;
+  label: string;
+  hint?: string;
+  /** Upper limit for numbers, maximum length for text. */
+  max: number;
+  type: 'number' | 'text' | 'email';
+}
+
+type SectionId = 'orario' | 'straordinari' | 'trasferte' | 'dati';
+
+/** The fields edited together, in one panel. */
+const SECTIONS: Record<SectionId, { title: string; fields: Field[] }> = {
+  orario: {
+    title: 'Orario ordinario',
+    fields: [
+      {
+        key: 'ore_ordinarie',
+        label: 'Ore ordinarie al giorno',
+        hint: 'Le ore oltre questa soglia sono straordinari.',
+        max: 24,
+        type: 'number',
+      },
+      {
+        key: 'ore_ordinarie_sabato',
+        label: 'Ore ordinarie il sabato',
+        hint: 'Con 0 tutte le ore del sabato sono straordinari.',
+        max: 24,
+        type: 'number',
+      },
+    ],
+  },
+  straordinari: {
+    title: 'Straordinari',
+    fields: [
+      { key: 'tariffa_straordinario', label: 'Tariffa per ora extra (€)', max: 10000, type: 'number' },
+    ],
+  },
+  trasferte: {
+    title: 'Trasferte',
+    fields: [
+      { key: 'trasferta_italia', label: 'Italia (€ netti al giorno)', max: 10000, type: 'number' },
+      { key: 'trasferta_europa', label: 'Europa (€ netti al giorno)', max: 10000, type: 'number' },
+      { key: 'trasferta_extra_ue', label: 'Extra UE (€ netti al giorno)', max: 10000, type: 'number' },
+    ],
+  },
+  dati: {
+    title: 'Dati personali',
+    fields: [
+      {
+        key: 'nome_utente',
+        label: 'Nome mostrato nella dashboard',
+        max: 80,
+        type: 'text',
+      },
+      { key: 'full_nome', label: 'Nome', max: 80, type: 'text' },
+      { key: 'cognome_utente', label: 'Cognome', max: 80, type: 'text' },
+      { key: 'email_report', label: 'Email per i report', max: 160, type: 'email' },
+    ],
+  },
+};
+
+/** 15 instead of 15,00: three amounts have to fit on one line of a phone. */
+const short = (n: number) => n.toLocaleString('it-IT', { maximumFractionDigits: 2 });
 
 interface SettingsViewProps {
   user: User;
@@ -49,337 +115,210 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onOpenImport,
   onOpenExport,
 }) => {
-  const [form, setForm] = useState<UserSettings>(settings);
+  const [section, setSection] = useState<SectionId | null>(null);
+  /** Text of the fields in the open panel; numbers too, so a field can be emptied while typing. */
+  const [draft, setDraft] = useState<Partial<Record<FieldKey, string>>>({});
   const [saving, setSaving] = useState(false);
   const [scopeOpen, setScopeOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [installOpen, setInstallOpen] = useState(false);
 
-  useEffect(() => {
-    setForm(settings);
-  }, [settings]);
+  const openSection = (id: SectionId) => {
+    setDraft(Object.fromEntries(SECTIONS[id].fields.map((f) => [f.key, String(settings[f.key] ?? '')])));
+    setSection(id);
+  };
 
-  const rateChanges = RATE_KEYS.filter((k) => Number(form[k]) !== Number(settings[k])).map((k) => ({
+  const fields = section ? SECTIONS[section].fields : [];
+  // Only the fields of the open panel change: the others keep their saved value
+  const next: UserSettings = {
+    ...settings,
+    ...Object.fromEntries(
+      fields.map((f) => {
+        const text = draft[f.key] ?? '';
+        return [f.key, f.type === 'number' ? parseFloat(text) || 0 : text];
+      })
+    ),
+  };
+  const rateChanges = RATE_KEYS.filter((k) => Number(next[k]) !== Number(settings[k])).map((k) => ({
     label: RATE_LABELS[k].label,
     from: RATE_LABELS[k].fmt(Number(settings[k])),
-    to: RATE_LABELS[k].fmt(Number(form[k])),
+    to: RATE_LABELS[k].fmt(Number(next[k])),
   }));
-  const storico = settings.tariffe_storico ?? [];
 
   const save = async (scope?: RateChangeScope) => {
     setSaving(true);
     try {
-      await onSaveSettings(form, scope);
+      await onSaveSettings(next, scope);
+      setSection(null);
+    } catch {
+      // The caller already showed the error: keep the panel open with what was typed
     } finally {
       setSaving(false);
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     // Changing a rate changes money already earned: ask whether it is retroactive and from when.
-    if (rateChanges.length > 0) {
-      setScopeOpen(true);
-      return;
-    }
-    await save();
+    if (rateChanges.length > 0) setScopeOpen(true);
+    else void save();
   };
 
+  const storico = settings.tariffe_storico ?? [];
+  const fullName = [settings.full_nome, settings.cognome_utente].filter(Boolean).join(' ');
+
   return (
-    <div className="space-y-5 max-w-4xl">
-      <div>
-        <h1 className="font-display text-2xl font-extrabold text-white">
-          Impostazioni <span className="text-blue-500">Account</span>
-        </h1>
-        <p className="text-xs text-slate-400 mt-1">
-          Profilo Google, tariffe, importazione storico da Google Sheets e app PWA
-        </p>
-      </div>
+    <div className="max-w-5xl space-y-6">
+      <h1 className="font-display text-2xl font-extrabold text-ink">Profilo</h1>
 
-      {/* Account & Cloud Card */}
-      <div className="rounded-2xl bg-surface border border-line p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5 min-w-0">
-          {user.photoURL ? (
-            <img
-              src={user.photoURL}
-              alt={user.displayName || 'Profilo Google'}
-              referrerPolicy="no-referrer"
-              className="h-12 w-12 rounded-full border border-line object-cover shrink-0"
-            />
-          ) : (
-            <div className="h-12 w-12 rounded-full bg-gradient-to-br from-blue-800 to-blue-500 flex items-center justify-center font-display font-extrabold text-base text-white shrink-0">
-              {getInitials(settings)}
-            </div>
-          )}
-          <div className="min-w-0">
-            <div className="text-sm font-bold text-white truncate">
-              {user.displayName || settings.nome_utente}
-            </div>
-            <div className="text-xs text-slate-400 truncate">{user.email}</div>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-400 mt-1">
-              <SyncStatus hasPending={hasPending} />
-              <span>
-                {giorniCount} giorni · {pagamentiCount} pagamenti
-              </span>
-            </div>
-            {storageProtected !== null && (
-              <div className="text-[11px] text-slate-400 mt-1">
-                {storageProtected
-                  ? 'Il dispositivo conserva i dati offline anche se manca spazio.'
-                  : 'Il dispositivo potrebbe cancellare i dati offline se manca spazio: apri l’app dalla Home.'}
-              </div>
-            )}
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={onLogout}
-          className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-red-400 text-xs font-semibold px-4 py-2 transition-colors cursor-pointer shrink-0"
-        >
-          <LogOut className="h-4 w-4" />
-          <span>Esci</span>
-        </button>
-      </div>
-
-      {/* Data Migration & Backup Card */}
-      <div className="rounded-2xl bg-surface border border-line p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="max-w-xl">
-          <h2 className="font-display text-base font-bold text-white">
-            Migrazione &amp; Backup Dati
-          </h2>
-          <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-            Importa <strong className="text-emerald-300">hTracker_migrazione.csv</strong> dalla
-            vecchia app (giorni, pagamenti, tariffe e obiettivi insieme), un CSV Google Sheets o un
-            backup JSON.
-          </p>
-        </div>
-        <div className="flex flex-col sm:flex-row gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={onOpenImport}
-            className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2.5 transition-colors cursor-pointer whitespace-nowrap"
-          >
-            <Upload className="h-4 w-4" />
-            <span>Importa CSV / JSON</span>
-          </button>
-          <button
-            type="button"
-            onClick={onOpenExport}
-            className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-surface-2 hover:bg-surface-3 border border-line text-slate-200 text-xs font-semibold px-4 py-2.5 transition-colors cursor-pointer whitespace-nowrap"
-          >
-            <Download className="h-4 w-4 text-blue-400" />
-            <span>Esporta / Backup</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Dedicated Multi-Platform PWA Installation Guide */}
-      <div className="rounded-2xl bg-surface border border-line p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="font-display text-base font-bold text-white">
-              Guida Installazione App (iPhone, Android &amp; Web)
-            </h2>
-            <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-              Aggiungi hTracker alla schermata Home o al Desktop per usarla a tutto schermo come
-              un&apos;app nativa con accesso rapido e cache offline.
-            </p>
-          </div>
-          <div className="sm:w-52 shrink-0">
-            <PWAInstallButton variant="full" />
-          </div>
-        </div>
-
-        <InstallGuide />
-      </div>
-
-      {/* Main Settings Form */}
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* Profile */}
-          <div className="rounded-2xl bg-surface border border-line p-5 space-y-3.5">
-            <h2 className="text-xs font-semibold text-slate-400">Profilo & Report</h2>
-            <div>
-              <label className="block text-xs text-slate-400 mb-1">Username (Dashboard)</label>
-              <input
-                type="text"
-                maxLength={80}
-                value={form.nome_utente}
-                onChange={(e) => setForm({ ...form, nome_utente: e.target.value })}
-                className="w-full min-h-[42px] rounded-xl bg-app border border-line px-3.5 text-sm text-white focus:border-blue-500 focus:outline-none"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs text-slate-400 mb-1">Nome</label>
-                <input
-                  type="text"
-                  maxLength={80}
-                  value={form.full_nome}
-                  onChange={(e) => setForm({ ...form, full_nome: e.target.value })}
-                  className="w-full min-h-[42px] rounded-xl bg-app border border-line px-3.5 text-sm text-white focus:border-blue-500 focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-slate-400 mb-1">Cognome</label>
-                <input
-                  type="text"
-                  maxLength={80}
-                  value={form.cognome_utente}
-                  onChange={(e) => setForm({ ...form, cognome_utente: e.target.value })}
-                  className="w-full min-h-[42px] rounded-xl bg-app border border-line px-3.5 text-sm text-white focus:border-blue-500 focus:outline-none"
-                />
-              </div>
-            </div>
-            <div>
-              <label className="block text-xs text-slate-400 mb-1">Email per Report</label>
-              <input
-                type="email"
-                maxLength={160}
-                value={form.email_report}
-                onChange={(e) => setForm({ ...form, email_report: e.target.value })}
-                className="w-full min-h-[42px] rounded-xl bg-app border border-line px-3.5 text-sm text-white focus:border-blue-500 focus:outline-none"
-              />
-            </div>
-          </div>
-
-          {/* Work Schedule & Overtime */}
-          <div className="rounded-2xl bg-surface border border-line p-5 space-y-3.5">
-            <h2 className="text-xs font-semibold text-slate-400">Orario & Retribuzione</h2>
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <div className="text-sm font-medium text-white">Ore ordinarie / giorno</div>
-                <div className="text-xs text-slate-400">Ore oltre soglia = straordinari</div>
-              </div>
-              <input
-                type="number"
-                step="0.5"
-                min="0"
-                max="24"
-                value={form.ore_ordinarie}
-                onChange={(e) =>
-                  setForm({ ...form, ore_ordinarie: parseFloat(e.target.value) || 0 })
-                }
-                className="w-24 min-h-[42px] rounded-xl bg-app border border-line px-3 text-right font-num text-sm text-white"
-              />
-            </div>
-
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <div className="text-sm font-medium text-white">Ore ordinarie sabato</div>
-                <div className="text-xs text-slate-400">0 = tutto straordinario</div>
-              </div>
-              <input
-                type="number"
-                step="0.5"
-                min="0"
-                max="24"
-                value={form.ore_ordinarie_sabato}
-                onChange={(e) =>
-                  setForm({ ...form, ore_ordinarie_sabato: parseFloat(e.target.value) || 0 })
-                }
-                className="w-24 min-h-[42px] rounded-xl bg-app border border-line px-3 text-right font-num text-sm text-white"
-              />
-            </div>
-
-            <div className="flex items-center justify-between gap-4 pt-2 border-t border-line">
-              <div>
-                <div className="text-sm font-medium text-white">Tariffa straordinario</div>
-                <div className="text-xs text-slate-400">€ per ora extra</div>
-              </div>
-              <input
-                type="number"
-                step="0.5"
-                min="0"
-                max="10000"
-                value={form.tariffa_straordinario}
-                onChange={(e) =>
-                  setForm({ ...form, tariffa_straordinario: parseFloat(e.target.value) || 0 })
-                }
-                className="w-24 min-h-[42px] rounded-xl bg-app border border-line px-3 text-right font-num text-sm text-white"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Tariffe Trasferta */}
-        <div className="rounded-2xl bg-surface border border-line p-5">
-          <h2 className="text-xs font-semibold text-slate-400 mb-3.5">
-            Tariffe Trasferta (€ / giorno netti)
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs text-slate-400 mb-1">Italia (€)</label>
-              <input
-                type="number"
-                step="0.5"
-                min="0"
-                max="10000"
-                value={form.trasferta_italia}
-                onChange={(e) =>
-                  setForm({ ...form, trasferta_italia: parseFloat(e.target.value) || 0 })
-                }
-                className="w-full min-h-[42px] rounded-xl bg-app border border-line px-3.5 font-num text-sm text-white"
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-slate-400 mb-1">Europa (€)</label>
-              <input
-                type="number"
-                step="0.5"
-                min="0"
-                max="10000"
-                value={form.trasferta_europa}
-                onChange={(e) =>
-                  setForm({ ...form, trasferta_europa: parseFloat(e.target.value) || 0 })
-                }
-                className="w-full min-h-[42px] rounded-xl bg-app border border-line px-3.5 font-num text-sm text-white"
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-slate-400 mb-1">Extra UE (€)</label>
-              <input
-                type="number"
-                step="0.5"
-                min="0"
-                max="10000"
-                value={form.trasferta_extra_ue}
-                onChange={(e) =>
-                  setForm({ ...form, trasferta_extra_ue: parseFloat(e.target.value) || 0 })
-                }
-                className="w-full min-h-[42px] rounded-xl bg-app border border-line px-3.5 font-num text-sm text-white"
-              />
-            </div>
-          </div>
-        </div>
-
-        {storico.length > 1 && (
-          <div className="rounded-2xl bg-surface border border-line p-5">
-            <h2 className="text-xs font-semibold text-slate-400 mb-3">Storico tariffe</h2>
-            <ul className="divide-y divide-line text-sm">
-              {[...storico].reverse().map((p, i) => (
-                <li key={p.dal} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
-                  <span className="text-slate-200 font-medium">
-                    {i === 0 ? 'In vigore dal ' : 'Dal '}
-                    {p.dal <= '2000-01-01' ? 'inizio' : formatItalianDate(p.dal)}
-                  </span>
-                  <span className="font-num text-xs text-slate-400">
-                    {fmtHours(p.ore_ordinarie)}h · € {fmtEur(p.tariffa_straordinario)}/h extra · trasferta € {fmtEur(p.trasferta_italia)} / {fmtEur(p.trasferta_europa)} / {fmtEur(p.trasferta_extra_ue)}
-                  </span>
-                </li>
-              ))}
-            </ul>
+      {/* Who is signed in, and whether everything is safe */}
+      <div className="rounded-3xl bg-surface border border-line p-5 flex items-center gap-4">
+        {user.photoURL ? (
+          <img
+            src={user.photoURL}
+            alt=""
+            referrerPolicy="no-referrer"
+            className="h-16 w-16 rounded-full border border-line object-cover shrink-0"
+          />
+        ) : (
+          <div className="h-16 w-16 rounded-full bg-gradient-to-br from-brand-mark to-brand-fill flex items-center justify-center font-display font-extrabold text-xl text-on-fill shrink-0">
+            {getInitials(settings)}
           </div>
         )}
+        <div className="min-w-0 flex-1">
+          <div className="text-lg font-bold text-ink truncate">{user.displayName || settings.nome_utente}</div>
+          <div className="text-xs text-muted truncate">{user.email}</div>
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-num text-xs text-muted">
+            <SyncStatus hasPending={hasPending} />
+            <span>
+              {giorniCount} giorni · {pagamentiCount} pagamenti
+            </span>
+          </div>
+        </div>
+      </div>
 
-        <button
-          type="submit"
-          disabled={saving}
-          className="w-full sm:w-auto min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm px-6 py-3 transition-colors cursor-pointer disabled:opacity-60"
-        >
-          <Check className="h-4 w-4" />
-          <span>{saving ? 'Salvataggio…' : 'Salva Impostazioni'}</span>
-        </button>
-      </form>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        <div className="space-y-6">
+          <SettingsGroup title="Lavoro e tariffe">
+            <SettingsRow
+              icon={Clock}
+              label="Orario ordinario"
+              value={`${fmtHours(settings.ore_ordinarie)}h al giorno · sabato ${fmtHours(settings.ore_ordinarie_sabato)}h`}
+              onClick={() => openSection('orario')}
+            />
+            <SettingsRow
+              icon={Zap}
+              label="Straordinari"
+              value={`€ ${fmtEur(settings.tariffa_straordinario)} all'ora`}
+              onClick={() => openSection('straordinari')}
+            />
+            <SettingsRow
+              icon={Plane}
+              label="Trasferte"
+              value={`Italia € ${short(settings.trasferta_italia)} · Europa € ${short(settings.trasferta_europa)} · Extra UE € ${short(settings.trasferta_extra_ue)}`}
+              onClick={() => openSection('trasferte')}
+            />
+            {storico.length > 1 && (
+              <SettingsRow
+                icon={History}
+                label="Storico tariffe"
+                value={`${storico.length} periodi, l'ultimo dal ${formatItalianDate(storico[storico.length - 1].dal)}`}
+                onClick={() => setHistoryOpen(true)}
+              />
+            )}
+          </SettingsGroup>
+
+          <SettingsGroup title="Account">
+            <SettingsRow
+              icon={UserRound}
+              label="Dati personali"
+              value={[fullName || settings.nome_utente, settings.email_report].filter(Boolean).join(' · ')}
+              onClick={() => openSection('dati')}
+            />
+          </SettingsGroup>
+        </div>
+
+        <div className="space-y-6">
+          <SettingsGroup title="Aspetto">
+            <ThemePicker />
+          </SettingsGroup>
+
+          <SettingsGroup
+            title="Dati e app"
+            footer={
+              storageProtected === null
+                ? undefined
+                : storageProtected
+                  ? 'Il dispositivo conserva i dati offline anche se manca spazio.'
+                  : 'Il dispositivo potrebbe cancellare i dati offline se manca spazio: apri l’app dalla Home.'
+            }
+          >
+            <SettingsRow
+              icon={Upload}
+              label="Importa dati"
+              value="Vecchia app, Google Sheets o backup"
+              onClick={onOpenImport}
+            />
+            <SettingsRow
+              icon={Download}
+              label="Esporta e backup"
+              value="PDF, CSV o backup completo"
+              onClick={onOpenExport}
+            />
+            <SettingsRow
+              icon={Smartphone}
+              label="Installa l'app"
+              value="iPhone, Android e computer"
+              onClick={() => setInstallOpen(true)}
+            />
+          </SettingsGroup>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onClick={onLogout}
+        className="w-full sm:w-auto sm:px-8 min-h-[48px] inline-flex items-center justify-center gap-2 rounded-2xl bg-surface hover:bg-danger/10 border border-line text-danger text-sm font-semibold transition-colors cursor-pointer"
+      >
+        <LogOut className="h-4 w-4" aria-hidden="true" />
+        Esci dall&apos;account
+      </button>
+
+      <div className="pb-4 text-center text-xs text-faint">hTracker {APP_VERSION} · AP Studios</div>
+
+      <Sheet
+        open={section !== null}
+        onClose={() => setSection(null)}
+        title={section ? SECTIONS[section].title : ''}
+      >
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {fields.map((f) => (
+            <div key={f.key}>
+              <label htmlFor={`settings-${f.key}`} className="block text-xs font-medium text-muted mb-1.5">
+                {f.label}
+              </label>
+              <input
+                id={`settings-${f.key}`}
+                type={f.type}
+                value={draft[f.key] ?? ''}
+                onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })}
+                {...(f.type === 'number'
+                  ? { inputMode: 'decimal' as const, step: 'any', min: 0, max: f.max, required: true }
+                  : { maxLength: f.max })}
+                className="w-full h-12 rounded-xl bg-app border border-line px-3.5 font-num text-base text-ink focus:border-brand focus:outline-none"
+              />
+              {f.hint && <p className="text-xs text-muted mt-1.5">{f.hint}</p>}
+            </div>
+          ))}
+          <button
+            type="submit"
+            disabled={saving}
+            className="w-full min-h-[48px] rounded-xl bg-brand-fill hover:bg-brand-fill-hover text-on-fill font-semibold text-sm transition-colors cursor-pointer disabled:opacity-60"
+          >
+            {saving ? 'Salvataggio…' : 'Salva'}
+          </button>
+        </form>
+      </Sheet>
 
       <RateScopeModal
         open={scopeOpen}
@@ -391,9 +330,35 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         }}
       />
 
-      <div className="pt-2 pb-4 text-center text-xs text-slate-500">
-        hTracker {APP_VERSION} · AP Studios
-      </div>
+      <Sheet open={historyOpen} onClose={() => setHistoryOpen(false)} title="Storico tariffe">
+        <ul className="divide-y divide-line">
+          {[...storico].reverse().map((p, i) => (
+            <li key={p.dal} className="py-3">
+              <div className="text-sm font-semibold text-ink">
+                {i === 0 ? 'In vigore dal' : 'Dal'}
+                {p.dal <= '2000-01-01' ? "l'inizio" : ` ${formatItalianDate(p.dal)}`}
+              </div>
+              <div className="font-num text-xs text-muted leading-relaxed mt-1">
+                {fmtHours(p.ore_ordinarie)}h ordinarie, sabato {fmtHours(p.ore_ordinarie_sabato)}h · €{' '}
+                {fmtEur(p.tariffa_straordinario)} per ora extra
+                <br />
+                Trasferte: Italia € {fmtEur(p.trasferta_italia)}, Europa € {fmtEur(p.trasferta_europa)}, Extra UE €{' '}
+                {fmtEur(p.trasferta_extra_ue)}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </Sheet>
+
+      <Sheet open={installOpen} onClose={() => setInstallOpen(false)} title="Installa l'app">
+        <div className="space-y-4">
+          <p className="text-xs text-muted leading-relaxed">
+            Con hTracker sulla schermata Home o sul desktop la apri a tutto schermo, anche senza rete.
+          </p>
+          <PWAInstallButton variant="full" withoutGuide />
+          <InstallGuide compact />
+        </div>
+      </Sheet>
     </div>
   );
 };

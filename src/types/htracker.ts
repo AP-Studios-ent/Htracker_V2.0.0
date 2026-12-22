@@ -88,7 +88,10 @@ export interface MonthStats {
 }
 
 export interface BenchmarkStats {
+  /** Average of whole months. */
   avgRicavi: number;
+  /** Average of the same months, each stopped at the day being compared. */
+  avgToDay: number;
   count: number;
 }
 

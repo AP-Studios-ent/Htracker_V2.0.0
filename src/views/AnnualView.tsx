@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
 import type { Giorno, Pagamento, UserSettings } from '../types/htracker';
 import {
   calcExtra,
@@ -20,6 +20,7 @@ interface AnnualViewProps {
   annualYear: number;
   onChangeYear: (delta: number) => void;
   onOpenPayModal: () => void;
+  onOpenEditPayment: (p: Pagamento) => void;
   onAskDeletePayment: (p: Pagamento) => void;
   onOpenEditDay: (g: Giorno) => void;
 }
@@ -31,6 +32,7 @@ export const AnnualView: React.FC<AnnualViewProps> = ({
   annualYear,
   onChangeYear,
   onOpenPayModal,
+  onOpenEditPayment,
   onAskDeletePayment,
   onOpenEditDay,
 }) => {
@@ -259,14 +261,24 @@ export const AnnualView: React.FC<AnnualViewProps> = ({
                       {p.note ? ` · ${p.note}` : ''}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    aria-label="Elimina pagamento"
-                    onClick={() => onAskDeletePayment(p)}
-                    className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 transition-colors cursor-pointer shrink-0"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      aria-label="Modifica pagamento"
+                      onClick={() => onOpenEditPayment(p)}
+                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-surface-2 hover:bg-surface-3 text-slate-200 transition-colors cursor-pointer"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Elimina pagamento"
+                      onClick={() => onAskDeletePayment(p)}
+                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>

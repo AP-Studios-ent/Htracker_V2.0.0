@@ -11,6 +11,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { useHTrackerData, type RateChangeScope } from './firebase/useHTrackerData';
+import { hasUnsyncedWrites, type SaveOutcome } from './firebase/offlineStore';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import type {
   AppTab,
@@ -23,9 +24,11 @@ import type {
 } from './types/htracker';
 import { APP_VERSION, formatItalianDate, getInitials, getTodayISO } from './utils/calculations';
 import { BrandLogo } from './components/BrandLogo';
+import { DayConflictModal } from './components/DayConflictModal';
 import { LoadErrorScreen } from './components/LoadErrorScreen';
 import { LoginScreen } from './components/LoginScreen';
 import { PWAInstallButton } from './components/PWAInstallButton';
+import { SyncStatus } from './components/SyncStatus';
 import {
   PaymentModal,
   ConfirmModal,
@@ -57,6 +60,11 @@ interface ConfirmDialogState {
   confirmLabel: string;
   danger: boolean;
   onConfirm: () => void;
+}
+
+/** Adds to a confirmation that the change is on the device but not in the cloud yet. */
+function withOutcome(msg: string, outcome: SaveOutcome | undefined): string {
+  return outcome === 'locale' ? `${msg}, da sincronizzare` : msg;
 }
 
 const CONFETTI_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#06b6d4', '#a855f7'];
@@ -95,6 +103,11 @@ export default function App() {
     saveSettings,
     saveObiettivoMese,
     restoreSettingsAndGoals,
+    hasPending,
+    storageProtected,
+    lateRejections,
+    dayConflicts,
+    resolveDayConflicts,
   } = useHTrackerData();
 
   const isOnline = useOnlineStatus();
@@ -256,11 +269,14 @@ export default function App() {
   const handleQuickLogToday = useCallback(
     async (input: GiornoInput) => {
       try {
-        await upsertGiorno(input);
+        const outcome = await upsertGiorno(input);
         showToast(
-          input.is_ferie
-            ? 'Ferie registrate per oggi'
-            : `Registrate ${input.ore_totali}h per oggi`
+          withOutcome(
+            input.is_ferie
+              ? 'Ferie registrate per oggi'
+              : `Registrate ${input.ore_totali}h per oggi`,
+            outcome
+          )
         );
       } catch {
         showToast('Errore durante il salvataggio rapido', true);
@@ -273,8 +289,8 @@ export default function App() {
     async (input: GiornoInput) => {
       const existed = giorniByDate.has(input.data);
       try {
-        await upsertGiorno(input);
-        showToast(existed ? 'Giornata aggiornata' : 'Giornata salvata nel cloud');
+        const outcome = await upsertGiorno(input);
+        showToast(withOutcome(existed ? 'Giornata aggiornata' : 'Giornata salvata', outcome));
       } catch {
         showToast('Errore durante il salvataggio della giornata', true);
         throw new Error('save-failed');
@@ -286,8 +302,8 @@ export default function App() {
   const handleSaveEditedDay = useCallback(
     async (input: GiornoInput, previousDateIso: string) => {
       try {
-        await upsertGiorno(input, previousDateIso);
-        showToast('Modifiche salvate');
+        const outcome = await upsertGiorno(input, previousDateIso);
+        showToast(withOutcome('Modifiche salvate', outcome));
       } catch {
         showToast('Errore durante il salvataggio', true);
         throw new Error('edit-failed');
@@ -299,8 +315,8 @@ export default function App() {
   const handleSaveBatch = useCallback(
     async (inputs: GiornoInput[]) => {
       try {
-        await upsertGiorniBatch(inputs);
-        showToast(`Sincronizzati ${inputs.length} giorni nel cloud`);
+        const outcome = await upsertGiorniBatch(inputs);
+        showToast(withOutcome(`Salvati ${inputs.length} giorni`, outcome));
       } catch {
         showToast('Errore durante il salvataggio multiplo', true);
         throw new Error('batch-failed');
@@ -319,9 +335,9 @@ export default function App() {
         async () => {
           setConfirmState(null);
           try {
-            await deleteGiorno(dateIso);
+            const outcome = await deleteGiorno(dateIso);
             setEditingDay(null);
-            showToast('Giornata eliminata');
+            showToast(withOutcome('Giornata eliminata', outcome));
           } catch {
             showToast('Impossibile eliminare la giornata', true);
           }
@@ -334,9 +350,11 @@ export default function App() {
   const handleAddPayment = useCallback(
     async (p: PagamentoInput) => {
       try {
-        await addPagamento(p);
+        const outcome = await addPagamento(p);
         triggerConfetti();
-        showToast(`Pagamento di € ${p.importo.toFixed(2).replace('.', ',')} registrato`);
+        showToast(
+          withOutcome(`Pagamento di € ${p.importo.toFixed(2).replace('.', ',')} registrato`, outcome)
+        );
       } catch {
         showToast('Errore durante la registrazione del pagamento', true);
         throw new Error('pay-failed');
@@ -349,13 +367,16 @@ export default function App() {
     async (p: PagamentoInput) => {
       if (!editingPayment) return;
       try {
-        await updatePagamento(editingPayment.id, p);
+        const outcome = await updatePagamento(editingPayment.id, p);
         // The annual list only shows one year: say where the payment went if the year changed
         const newYear = p.data.slice(0, 4);
         showToast(
-          newYear === editingPayment.data.slice(0, 4)
-            ? 'Pagamento aggiornato'
-            : `Pagamento aggiornato e spostato nel ${newYear}`
+          withOutcome(
+            newYear === editingPayment.data.slice(0, 4)
+              ? 'Pagamento aggiornato'
+              : `Pagamento aggiornato e spostato nel ${newYear}`,
+            outcome
+          )
         );
       } catch {
         showToast('Impossibile modificare il pagamento', true);
@@ -375,8 +396,8 @@ export default function App() {
         async () => {
           setConfirmState(null);
           try {
-            await deletePagamento(p.id);
-            showToast('Pagamento eliminato');
+            const outcome = await deletePagamento(p.id);
+            showToast(withOutcome('Pagamento eliminato', outcome));
           } catch {
             showToast('Impossibile eliminare il pagamento', true);
           }
@@ -389,8 +410,8 @@ export default function App() {
   const handleSaveSettings = useCallback(
     async (next: UserSettings, scope?: RateChangeScope) => {
       try {
-        await saveSettings(next, scope);
-        showToast('Impostazioni salvate nel profilo');
+        const outcome = await saveSettings(next, scope);
+        showToast(withOutcome('Impostazioni salvate nel profilo', outcome));
       } catch {
         showToast('Errore durante il salvataggio delle impostazioni', true);
       }
@@ -462,7 +483,7 @@ export default function App() {
       showToast(
         parts.length > 0
           ? `Importati con successo: ${parts.join(', ')}`
-          : 'Dati già aggiornati nel cloud'
+          : 'Dati già aggiornati'
       );
     },
     [
@@ -498,12 +519,33 @@ export default function App() {
     })();
   }, [authReady, user, dataLoading, handleImportData, showToast]);
 
-  const handleLogoutAsk = useCallback(() => {
+  useEffect(() => {
+    if (lateRejections > 0) {
+      showToast('Il cloud non ha accettato una modifica fatta offline: controlla i dati', true);
+    }
+  }, [lateRejections, showToast]);
+
+  const handleResolveConflicts = useCallback(
+    async (keep: 'dispositivo' | 'cloud') => {
+      try {
+        await resolveDayConflicts(keep);
+        showToast(keep === 'cloud' ? 'Tenuta la versione nel cloud' : 'Tenuta la versione del dispositivo');
+      } catch {
+        showToast('Errore durante il salvataggio, riprova', true);
+      }
+    },
+    [resolveDayConflicts, showToast]
+  );
+
+  const handleLogoutAsk = useCallback(async () => {
+    const unsynced = await hasUnsyncedWrites();
     openConfirm(
-      'Disconnetti Account',
-      'Vuoi uscire dal tuo account Google su questo dispositivo?',
-      'Esci',
-      false,
+      unsynced ? 'Modifiche non sincronizzate' : 'Disconnetti Account',
+      unsynced
+        ? 'Alcune modifiche sono solo su questo dispositivo. Se esci ora, arriveranno nel cloud solo quando rientrerai da qui con lo stesso account. Meglio aspettare la scritta "Salvato nel cloud".'
+        : 'Vuoi uscire dal tuo account Google su questo dispositivo?',
+      unsynced ? 'Esci comunque' : 'Esci',
+      unsynced,
       async () => {
         setConfirmState(null);
         await logout();
@@ -603,6 +645,9 @@ export default function App() {
         </nav>
 
         <div className="p-3 border-t border-line space-y-2.5">
+          <div className="px-2">
+            <SyncStatus hasPending={hasPending} />
+          </div>
           <PWAInstallButton variant="compact" />
           <button
             type="button"
@@ -651,7 +696,8 @@ export default function App() {
             </button>
 
             <div className="flex items-center gap-2">
-              <PWAInstallButton variant="compact" />
+              <SyncStatus hasPending={hasPending} />
+              <PWAInstallButton variant="compact" iconOnlyOnPhone />
               <button
                 type="button"
                 onClick={() => handleSwitchTab('settings')}
@@ -677,7 +723,7 @@ export default function App() {
           {!isOnline && (
             <div className="bg-amber-500/15 border-b border-amber-500/30 px-4 py-2 text-xs text-amber-200 flex items-center justify-center gap-2">
               <WifiOff className="h-3.5 w-3.5 shrink-0" />
-              <span>Sei offline — le modifiche verranno sincronizzate al ritorno della rete.</span>
+              <span>Sei offline. Le modifiche restano su questo dispositivo fino al ritorno della rete.</span>
             </div>
           )}
 
@@ -763,6 +809,8 @@ export default function App() {
               settings={settings}
               giorniCount={giorni.length}
               pagamentiCount={pagamenti.length}
+              hasPending={hasPending}
+              storageProtected={storageProtected}
               onSaveSettings={handleSaveSettings}
               onLogout={handleLogoutAsk}
               onOpenImport={openManualImport}
@@ -852,6 +900,8 @@ export default function App() {
         onConfirm={() => confirmState?.onConfirm()}
         onCancel={() => setConfirmState(null)}
       />
+
+      <DayConflictModal conflicts={dayConflicts} onResolve={handleResolveConflicts} />
 
       {/* Toast Notification */}
       {toast && (

@@ -10,6 +10,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocFromCache,
   onSnapshot,
   query,
   serverTimestamp,
@@ -26,7 +27,24 @@ import {
   handleFirestoreError,
   logFirestoreError,
   OperationType,
+  rememberSignedIn,
+  wasSignedIn,
 } from './firebase';
+import {
+  addPendingDays,
+  findDayConflicts,
+  forgetPendingDay,
+  isSnapshotUsable,
+  readPendingDays,
+  removePendingDays,
+  requestPersistentStorage,
+  settleWrite,
+  type DayConflict,
+  type DayFields,
+  type PendingDay,
+  type SaveOutcome,
+} from './offlineStore';
+import { useSyncStatus } from '../hooks/useSyncStatus';
 import type {
   Giorno,
   GiornoInput,
@@ -82,7 +100,7 @@ function sanitizeTariffa(raw: string, isTrasferta: boolean): TariffaTrasferta {
   return 'italia';
 }
 
-function sanitizeGiornoFields(input: GiornoInput, defaultOrdHours: number) {
+function sanitizeGiornoFields(input: GiornoInput, defaultOrdHours: number): DayFields {
   const iso = input.data.slice(0, 10);
   const [yStr, mStr, dStr] = iso.split('-');
   const anno = parseInt(yStr, 10);
@@ -120,10 +138,31 @@ function generateSafeId(prefix: string): string {
   return `${prefix}_${Date.now()}_${rand}`;
 }
 
+/** The fields that may change on a day already registered (the rest is its identity). */
+function editableDayFields(f: DayFields) {
+  return {
+    ore_totali: f.ore_totali,
+    is_sabato: f.is_sabato,
+    note: f.note,
+    is_trasferta: f.is_trasferta,
+    tariffa_trasferta: f.tariffa_trasferta,
+    is_ferie: f.is_ferie,
+    updatedAt: serverTimestamp(),
+  };
+}
+
+function newDayDocument(uid: string, f: DayFields) {
+  return { userId: uid, ...f, createdAt: serverTimestamp(), updatedAt: serverTimestamp() };
+}
+
+function pendingDay(fields: DayFields, movedFrom?: string): PendingDay {
+  return { token: generateSafeId('day'), fields, ...(movedFrom ? { movedFrom } : {}) };
+}
+
 export function useHTrackerData() {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  /** True until the first complete load from the server; a later failed read leaves it false. */
+  /** True until the first complete load, from the server or this device; a later failed read leaves it false. */
   const [dataLoading, setDataLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -148,6 +187,53 @@ export function useHTrackerData() {
     pagamentiRef.current = pagamenti;
   }, [pagamenti]);
 
+  // Sync state: what is still only on this device, and what the server refused
+  const [dayConflicts, setDayConflicts] = useState<DayConflict[]>([]);
+  const [lateRejections, setLateRejections] = useState(0);
+  const [storageProtected, setStorageProtected] = useState<boolean | null>(null);
+  const inFlightRef = useRef<Set<string>>(new Set());
+
+  const checkPendingDays = useCallback(async (uid: string) => {
+    const settled = readPendingDays(uid).filter((d) => !inFlightRef.current.has(d.token));
+    if (settled.length === 0) return;
+    try {
+      const conflicts = await findDayConflicts(uid, settled);
+      if (auth.currentUser?.uid === uid) setDayConflicts(conflicts);
+    } catch {
+      // Server not reachable: the days stay listed and are checked at the next sync.
+    }
+  }, []);
+
+  const { hasPending, refresh: refreshSync } = useSyncStatus(user?.uid ?? null, checkPendingDays);
+
+  /** Every write goes through here: returns as soon as the change is safe on the device. */
+  const save = useCallback(
+    async (uid: string, write: Promise<void>, days: PendingDay[] = []): Promise<SaveOutcome> => {
+      addPendingDays(uid, days);
+      days.forEach((d) => inFlightRef.current.add(d.token));
+      const tracked = write
+        .then(() => removePendingDays(uid, days))
+        .finally(() => days.forEach((d) => inFlightRef.current.delete(d.token)));
+      refreshSync();
+      try {
+        return await settleWrite(tracked, doc(db, 'users', uid), (err) => {
+          console.error('Modifica rifiutata dal server dopo il salvataggio locale', err);
+          if (days.length > 0) void checkPendingDays(uid);
+          else setLateRejections((n) => n + 1);
+        });
+      } catch (err) {
+        removePendingDays(uid, days);
+        throw err;
+      }
+    },
+    [refreshSync, checkPendingDays]
+  );
+
+  useEffect(() => {
+    if (!user) return;
+    void requestPersistentStorage().then(setStorageProtected);
+  }, [user]);
+
   // 1. Auth state listener
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (u) => {
@@ -157,7 +243,15 @@ export function useHTrackerData() {
       setLoadError(null);
       setDataLoading(Boolean(u));
 
-      if (!u) {
+      if (u) {
+        rememberSignedIn(true);
+      } else {
+        if (wasSignedIn()) {
+          // Signed out, here or in another tab: the login screen needs Google's frame (firebase.ts)
+          rememberSignedIn(false);
+          window.location.reload();
+        }
+        setDayConflicts([]);
         setGiorni([]);
         setPagamenti([]);
         setSettings(DEFAULT_SETTINGS);
@@ -207,7 +301,9 @@ export function useHTrackerData() {
     // Ensure the parent user document exists before attaching the listeners
     const ensureProfile = async () => {
       const userRef = doc(db, 'users', uid);
-      const snap = await getDoc(userRef);
+      // Cache first: a known user gets in at once, with or without network
+      const cached = await getDocFromCache(userRef).catch(() => null);
+      const snap = cached?.exists() ? cached : await getDoc(userRef);
       if (cancelled || snap.exists()) return;
       const displayName = (user.displayName || '').trim();
       const nameParts = displayName.split(/\s+/);
@@ -232,9 +328,9 @@ export function useHTrackerData() {
       });
     };
 
-    // Until the server has answered, a snapshot from cache is not the real data: offline it is
-    // simply empty, and showing it would look like every record was lost. Metadata changes are
-    // included because the server confirming an empty list changes nothing but the metadata.
+    // The cache counts only if this device has already downloaded the data: otherwise it is simply
+    // empty, and showing it would look like every record was lost. Metadata changes are included
+    // because the server confirming a change or an empty list changes nothing but the metadata.
     const withMetadata = { includeMetadataChanges: true };
 
     const attachListeners = () => {
@@ -243,7 +339,8 @@ export function useHTrackerData() {
         doc(db, 'users', uid),
         withMetadata,
         (snap) => {
-          if (!synced.profile && snap.metadata.fromCache) return;
+          refreshSync();
+          if (!synced.profile && snap.metadata.fromCache && !snap.exists()) return;
           // Skip metadata-only events, which would reset a settings form being edited
           const serialized = JSON.stringify(snap.data() ?? null);
           if (serialized === lastProfile) return;
@@ -285,7 +382,8 @@ export function useHTrackerData() {
         giorniQ,
         withMetadata,
         (snap) => {
-          if (!synced.giorni && snap.metadata.fromCache) return;
+          refreshSync();
+          if (!isSnapshotUsable(uid, 'giorni', snap)) return;
           if (synced.giorni && snap.docChanges().length === 0) return;
           const items: Giorno[] = snap.docs.map((docSnap) => {
             const d = docSnap.data();
@@ -316,7 +414,8 @@ export function useHTrackerData() {
         pagamentiQ,
         withMetadata,
         (snap) => {
-          if (!synced.pagamenti && snap.metadata.fromCache) return;
+          refreshSync();
+          if (!isSnapshotUsable(uid, 'pagamenti', snap)) return;
           if (synced.pagamenti && snap.docChanges().length === 0) return;
           const items: Pagamento[] = snap.docs.map((docSnap) => {
             const d = docSnap.data();
@@ -353,7 +452,7 @@ export function useHTrackerData() {
       clearTimeout(timer);
       unsubscribe();
     };
-  }, [user, loadAttempt]);
+  }, [user, loadAttempt, refreshSync]);
 
   const retryLoad = useCallback(() => {
     setLoadError(null);
@@ -403,45 +502,17 @@ export function useHTrackerData() {
           const batch = writeBatch(db);
           batch.delete(doc(db, 'users', uid, 'giorni', previousDateIso));
           if (existsAtTarget) {
-            batch.update(targetRef, {
-              ore_totali: fields.ore_totali,
-              is_sabato: fields.is_sabato,
-              note: fields.note,
-              is_trasferta: fields.is_trasferta,
-              tariffa_trasferta: fields.tariffa_trasferta,
-              is_ferie: fields.is_ferie,
-              updatedAt: serverTimestamp(),
-            });
+            batch.update(targetRef, editableDayFields(fields));
           } else {
-            batch.set(targetRef, {
-              userId: uid,
-              ...fields,
-              createdAt: serverTimestamp(),
-              updatedAt: serverTimestamp(),
-            });
+            batch.set(targetRef, newDayDocument(uid, fields));
           }
-          await batch.commit();
-          return;
+          return await save(uid, batch.commit(), [pendingDay(fields, previousDateIso)]);
         }
 
-        if (existsAtTarget) {
-          await updateDoc(targetRef, {
-            ore_totali: fields.ore_totali,
-            is_sabato: fields.is_sabato,
-            note: fields.note,
-            is_trasferta: fields.is_trasferta,
-            tariffa_trasferta: fields.tariffa_trasferta,
-            is_ferie: fields.is_ferie,
-            updatedAt: serverTimestamp(),
-          });
-        } else {
-          await setDoc(targetRef, {
-            userId: uid,
-            ...fields,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        }
+        const write = existsAtTarget
+          ? updateDoc(targetRef, editableDayFields(fields))
+          : setDoc(targetRef, newDayDocument(uid, fields));
+        return await save(uid, write, [pendingDay(fields)]);
       } catch (err) {
         handleFirestoreError(
           err,
@@ -450,7 +521,7 @@ export function useHTrackerData() {
         );
       }
     },
-    [user, settings.ore_ordinarie]
+    [user, settings.ore_ordinarie, save]
   );
 
   const upsertGiorniBatch = useCallback(
@@ -469,42 +540,33 @@ export function useHTrackerData() {
 
       try {
         let processed = 0;
+        let outcome: SaveOutcome = 'cloud';
         for (let i = 0; i < uniqueList.length; i += CHUNK_SIZE) {
           const chunk = uniqueList.slice(i, i + CHUNK_SIZE);
           const batch = writeBatch(db);
+          const days: PendingDay[] = [];
 
           for (const item of chunk) {
             const fields = sanitizeGiornoFields(item, settings.ore_ordinarie);
             const ref = doc(db, 'users', uid, 'giorni', fields.data);
             if (giorniMapRef.current.has(fields.data)) {
-              batch.update(ref, {
-                ore_totali: fields.ore_totali,
-                is_sabato: fields.is_sabato,
-                note: fields.note,
-                is_trasferta: fields.is_trasferta,
-                tariffa_trasferta: fields.tariffa_trasferta,
-                is_ferie: fields.is_ferie,
-                updatedAt: serverTimestamp(),
-              });
+              batch.update(ref, editableDayFields(fields));
             } else {
-              batch.set(ref, {
-                userId: uid,
-                ...fields,
-                createdAt: serverTimestamp(),
-                updatedAt: serverTimestamp(),
-              });
+              batch.set(ref, newDayDocument(uid, fields));
             }
+            days.push(pendingDay(fields));
           }
 
-          await batch.commit();
+          if ((await save(uid, batch.commit(), days)) === 'locale') outcome = 'locale';
           processed += chunk.length;
           onProgress?.(processed, uniqueList.length);
         }
+        return outcome;
       } catch (err) {
         handleFirestoreError(err, OperationType.WRITE, basePath);
       }
     },
-    [user, settings.ore_ordinarie]
+    [user, settings.ore_ordinarie, save]
   );
 
   const deleteGiorno = useCallback(
@@ -513,12 +575,14 @@ export function useHTrackerData() {
       const uid = user.uid;
       const path = `users/${uid}/giorni/${dateIso}`;
       try {
-        await deleteDoc(doc(db, 'users', uid, 'giorni', dateIso));
+        const write = deleteDoc(doc(db, 'users', uid, 'giorni', dateIso));
+        forgetPendingDay(uid, dateIso);
+        return await save(uid, write);
       } catch (err) {
         handleFirestoreError(err, OperationType.DELETE, path);
       }
     },
-    [user]
+    [user, save]
   );
 
   const addPagamento = useCallback(
@@ -528,18 +592,21 @@ export function useHTrackerData() {
       const id = generateSafeId('pay');
       const path = `users/${uid}/pagamenti/${id}`;
       try {
-        await setDoc(doc(db, 'users', uid, 'pagamenti', id), {
-          userId: uid,
-          data: input.data.slice(0, 10),
-          importo: clampNumber(input.importo, 0.01, 1000000, 0.01),
-          note: String(input.note || '').trim().slice(0, 300),
-          createdAt: serverTimestamp(),
-        });
+        return await save(
+          uid,
+          setDoc(doc(db, 'users', uid, 'pagamenti', id), {
+            userId: uid,
+            data: input.data.slice(0, 10),
+            importo: clampNumber(input.importo, 0.01, 1000000, 0.01),
+            note: String(input.note || '').trim().slice(0, 300),
+            createdAt: serverTimestamp(),
+          })
+        );
       } catch (err) {
         handleFirestoreError(err, OperationType.CREATE, path);
       }
     },
-    [user]
+    [user, save]
   );
 
   const addPagamentiBatch = useCallback(
@@ -578,7 +645,7 @@ export function useHTrackerData() {
               createdAt: serverTimestamp(),
             });
           });
-          await batch.commit();
+          await save(uid, batch.commit());
         }
         return freshInputs.length;
       } catch (err) {
@@ -586,7 +653,7 @@ export function useHTrackerData() {
         return 0;
       }
     },
-    [user]
+    [user, save]
   );
 
   const updatePagamento = useCallback(
@@ -595,16 +662,19 @@ export function useHTrackerData() {
       const uid = user.uid;
       const path = `users/${uid}/pagamenti/${id}`;
       try {
-        await updateDoc(doc(db, 'users', uid, 'pagamenti', id), {
-          data: input.data.slice(0, 10),
-          importo: clampNumber(input.importo, 0.01, 1000000, 0.01),
-          note: String(input.note || '').trim().slice(0, 300),
-        });
+        return await save(
+          uid,
+          updateDoc(doc(db, 'users', uid, 'pagamenti', id), {
+            data: input.data.slice(0, 10),
+            importo: clampNumber(input.importo, 0.01, 1000000, 0.01),
+            note: String(input.note || '').trim().slice(0, 300),
+          })
+        );
       } catch (err) {
         handleFirestoreError(err, OperationType.UPDATE, path);
       }
     },
-    [user]
+    [user, save]
   );
 
   const deletePagamento = useCallback(
@@ -613,12 +683,12 @@ export function useHTrackerData() {
       const uid = user.uid;
       const path = `users/${uid}/pagamenti/${id}`;
       try {
-        await deleteDoc(doc(db, 'users', uid, 'pagamenti', id));
+        return await save(uid, deleteDoc(doc(db, 'users', uid, 'pagamenti', id)));
       } catch (err) {
         handleFirestoreError(err, OperationType.DELETE, path);
       }
     },
-    [user]
+    [user, save]
   );
 
   const saveSettings = useCallback(
@@ -657,20 +727,23 @@ export function useHTrackerData() {
       }
 
       try {
-        await updateDoc(doc(db, 'users', uid), {
-          nome_utente: String(next.nome_utente || 'Utente').trim().slice(0, 80),
-          full_nome: String(next.full_nome || '').trim().slice(0, 80),
-          cognome_utente: String(next.cognome_utente || '').trim().slice(0, 80),
-          email_report: String(next.email_report || '').trim().slice(0, 160),
-          ...rates,
-          ...(storico ? { tariffe_storico: storico } : {}),
-          updatedAt: serverTimestamp(),
-        });
+        return await save(
+          uid,
+          updateDoc(doc(db, 'users', uid), {
+            nome_utente: String(next.nome_utente || 'Utente').trim().slice(0, 80),
+            full_nome: String(next.full_nome || '').trim().slice(0, 80),
+            cognome_utente: String(next.cognome_utente || '').trim().slice(0, 80),
+            email_report: String(next.email_report || '').trim().slice(0, 160),
+            ...rates,
+            ...(storico ? { tariffe_storico: storico } : {}),
+            updatedAt: serverTimestamp(),
+          })
+        );
       } catch (err) {
         handleFirestoreError(err, OperationType.UPDATE, path);
       }
     },
-    [user, settings]
+    [user, settings, save]
   );
 
   const getObiettiviAnno = useCallback(
@@ -689,15 +762,19 @@ export function useHTrackerData() {
       const nextAnni = { ...obiettiviAnni, [String(year)]: next };
       setObiettiviAnni(nextAnni);
       try {
-        await updateDoc(doc(db, 'users', uid), {
-          obiettivi_anni: nextAnni,
-          updatedAt: serverTimestamp(),
-        });
+        return await save(
+          uid,
+          updateDoc(doc(db, 'users', uid), {
+            // Only this year: another device may have changed the others in the meantime
+            [`obiettivi_anni.${year}`]: next,
+            updatedAt: serverTimestamp(),
+          })
+        );
       } catch (err) {
         handleFirestoreError(err, OperationType.UPDATE, path);
       }
     },
-    [user, obiettiviAnni, getObiettiviAnno]
+    [user, obiettiviAnni, getObiettiviAnno, save]
   );
 
   const restoreSettingsAndGoals = useCallback(
@@ -711,25 +788,66 @@ export function useHTrackerData() {
           ? nextObiettivi.map((v) => clampNumber(v, 0, 100000, 120))
           : obiettivi;
       try {
-        await updateDoc(doc(db, 'users', uid), {
-          nome_utente: String(merged.nome_utente || 'Utente').trim().slice(0, 80),
-          full_nome: String(merged.full_nome || '').trim().slice(0, 80),
-          cognome_utente: String(merged.cognome_utente || '').trim().slice(0, 80),
-          email_report: String(merged.email_report || '').trim().slice(0, 160),
-          ore_ordinarie: clampNumber(merged.ore_ordinarie, 0, 24, 8),
-          ore_ordinarie_sabato: clampNumber(merged.ore_ordinarie_sabato, 0, 24, 0),
-          tariffa_straordinario: clampNumber(merged.tariffa_straordinario, 0, 10000, 12),
-          trasferta_italia: clampNumber(merged.trasferta_italia, 0, 10000, 15),
-          trasferta_europa: clampNumber(merged.trasferta_europa, 0, 10000, 25),
-          trasferta_extra_ue: clampNumber(merged.trasferta_extra_ue, 0, 10000, 35),
-          obiettivi: finalGoals,
-          updatedAt: serverTimestamp(),
-        });
+        return await save(
+          uid,
+          updateDoc(doc(db, 'users', uid), {
+            nome_utente: String(merged.nome_utente || 'Utente').trim().slice(0, 80),
+            full_nome: String(merged.full_nome || '').trim().slice(0, 80),
+            cognome_utente: String(merged.cognome_utente || '').trim().slice(0, 80),
+            email_report: String(merged.email_report || '').trim().slice(0, 160),
+            ore_ordinarie: clampNumber(merged.ore_ordinarie, 0, 24, 8),
+            ore_ordinarie_sabato: clampNumber(merged.ore_ordinarie_sabato, 0, 24, 0),
+            tariffa_straordinario: clampNumber(merged.tariffa_straordinario, 0, 10000, 12),
+            trasferta_italia: clampNumber(merged.trasferta_italia, 0, 10000, 15),
+            trasferta_europa: clampNumber(merged.trasferta_europa, 0, 10000, 25),
+            trasferta_extra_ue: clampNumber(merged.trasferta_extra_ue, 0, 10000, 35),
+            obiettivi: finalGoals,
+            updatedAt: serverTimestamp(),
+          })
+        );
       } catch (err) {
         handleFirestoreError(err, OperationType.UPDATE, path);
       }
     },
-    [user, settings, obiettivi]
+    [user, settings, obiettivi, save]
+  );
+
+  /** Keeps one of the two versions of the days that differ from the cloud. */
+  const resolveDayConflicts = useCallback(
+    async (keep: 'dispositivo' | 'cloud') => {
+      if (!user) throw new Error('Utente non autenticato');
+      const uid = user.uid;
+      const conflicts = dayConflicts;
+      setDayConflicts([]);
+      if (keep === 'cloud') {
+        removePendingDays(uid, conflicts.map((c) => c.pending));
+        return;
+      }
+      const CHUNK_SIZE = 200;
+      try {
+        for (let i = 0; i < conflicts.length; i += CHUNK_SIZE) {
+          const batch = writeBatch(db);
+          const days: PendingDay[] = [];
+          for (const { pending, cloud } of conflicts.slice(i, i + CHUNK_SIZE)) {
+            const { fields, movedFrom } = pending;
+            const ref = doc(db, 'users', uid, 'giorni', fields.data);
+            if (cloud) batch.update(ref, editableDayFields(fields));
+            else batch.set(ref, newDayDocument(uid, fields));
+            if (movedFrom && giorniMapRef.current.has(movedFrom)) {
+              batch.delete(doc(db, 'users', uid, 'giorni', movedFrom));
+            }
+            days.push(pendingDay(fields, movedFrom));
+          }
+          await save(uid, batch.commit(), days);
+        }
+      } catch (err) {
+        // Nothing was written: put the days back on the list, so the choice is asked again
+        addPendingDays(uid, conflicts.map((c) => c.pending));
+        setDayConflicts(conflicts);
+        handleFirestoreError(err, OperationType.WRITE, `users/${uid}/giorni`);
+      }
+    },
+    [user, dayConflicts, save]
   );
 
   const giorniByDate = useMemo(() => {
@@ -763,5 +881,10 @@ export function useHTrackerData() {
     saveSettings,
     saveObiettivoMese,
     restoreSettingsAndGoals,
+    hasPending,
+    storageProtected,
+    lateRejections,
+    dayConflicts,
+    resolveDayConflicts,
   };
 }

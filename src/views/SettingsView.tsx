@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
   Check,
-  Cloud,
   Download,
   LogOut,
   Upload,
@@ -21,6 +20,7 @@ const RATE_LABELS: Record<RateKey, { label: string; fmt: (n: number) => string }
   trasferta_europa: { label: 'Trasferta Europa', fmt: (n) => `€ ${fmtEur(n)}` },
   trasferta_extra_ue: { label: 'Trasferta Extra UE', fmt: (n) => `€ ${fmtEur(n)}` },
 };
+import { SyncStatus } from '../components/SyncStatus';
 import { PWAInstallButton } from '../components/PWAInstallButton';
 import { InstallGuide } from '../components/InstallGuide';
 
@@ -29,6 +29,8 @@ interface SettingsViewProps {
   settings: UserSettings;
   giorniCount: number;
   pagamentiCount: number;
+  hasPending: boolean | null;
+  storageProtected: boolean | null;
   onSaveSettings: (next: UserSettings, scope?: RateChangeScope) => Promise<void>;
   onLogout: () => void;
   onOpenImport: () => void;
@@ -40,6 +42,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   settings,
   giorniCount,
   pagamentiCount,
+  hasPending,
+  storageProtected,
   onSaveSettings,
   onLogout,
   onOpenImport,
@@ -110,12 +114,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               {user.displayName || settings.nome_utente}
             </div>
             <div className="text-xs text-slate-400 truncate">{user.email}</div>
-            <div className="flex items-center gap-1.5 text-[11px] text-emerald-400 mt-1">
-              <Cloud className="h-3.5 w-3.5 shrink-0" />
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-400 mt-1">
+              <SyncStatus hasPending={hasPending} />
               <span>
-                Sincronizzato su Firebase · {giorniCount} giorni · {pagamentiCount} pagamenti
+                {giorniCount} giorni · {pagamentiCount} pagamenti
               </span>
             </div>
+            {storageProtected !== null && (
+              <div className="text-[11px] text-slate-400 mt-1">
+                {storageProtected
+                  ? 'Il dispositivo conserva i dati offline anche se manca spazio.'
+                  : 'Il dispositivo potrebbe cancellare i dati offline se manca spazio: apri l’app dalla Home.'}
+              </div>
+            )}
           </div>
         </div>
 

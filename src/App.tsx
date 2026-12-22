@@ -516,7 +516,7 @@ export default function App() {
   return (
     <div className="min-h-dvh bg-app text-slate-100 flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 lg:left-0 lg:w-64 bg-panel border-r border-line z-30">
+      <aside className="hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 lg:left-0 lg:w-64 bg-panel border-r border-line z-30 pt-safe">
         <div className="flex items-center gap-3 px-5 h-16 border-b border-line">
           <BrandLogo size={34} />
           <div>
@@ -602,53 +602,58 @@ export default function App() {
 
       {/* Content Area */}
       <div className="flex-1 flex flex-col min-w-0 lg:pl-64">
-        {/* Offline Banner */}
-        {!isOnline && (
-          <div className="sticky top-0 z-40 bg-amber-500/15 border-b border-amber-500/30 px-4 py-2 text-xs text-amber-200 flex items-center justify-center gap-2 backdrop-blur-md">
-            <WifiOff className="h-3.5 w-3.5 shrink-0" />
-            <span>Sei offline — le modifiche verranno sincronizzate al ritorno della rete.</span>
-          </div>
-        )}
+        {/* Solid backing for the system status bar (Dynamic Island, notch) */}
+        <div className="status-bar-strip lg:hidden z-[31]" aria-hidden="true" />
 
-        {/* Mobile Top Bar (compact, <= 56px) */}
-        <header className="lg:hidden sticky top-0 z-30 h-14 pt-safe bg-app/92 backdrop-blur-xl border-b border-line px-4 flex items-center justify-between">
-          <button
-            type="button"
-            onClick={() => handleSwitchTab('dashboard')}
-            className="flex items-center gap-2.5 cursor-pointer"
-          >
-            <BrandLogo size={30} />
-            <span className="font-display text-lg font-extrabold tracking-tight text-white">
-              h<span className="text-blue-500">Tracker</span>
-            </span>
-          </button>
-
-          <div className="flex items-center gap-2">
-            <PWAInstallButton variant="compact" />
+        {/* Top area: opaque, and below the status bar thanks to the wrapper's safe-area padding */}
+        <div className="app-bar sticky top-0 z-30 bg-app pt-safe px-safe">
+          <header className="lg:hidden h-14 border-b border-line px-4 flex items-center justify-between">
             <button
               type="button"
-              onClick={() => handleSwitchTab('settings')}
-              aria-label="Impostazioni profilo"
-              className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full cursor-pointer"
+              onClick={() => handleSwitchTab('dashboard')}
+              className="flex items-center gap-2.5 cursor-pointer"
             >
-              {user.photoURL ? (
-                <img
-                  src={user.photoURL}
-                  alt={settings.nome_utente}
-                  referrerPolicy="no-referrer"
-                  className="h-8 w-8 rounded-full object-cover border border-line"
-                />
-              ) : (
-                <div className="h-8 w-8 rounded-full bg-gradient-to-br from-blue-600 to-cyan-500 flex items-center justify-center font-display text-xs font-extrabold text-white">
-                  {initials}
-                </div>
-              )}
+              <BrandLogo size={30} />
+              <span className="font-display text-lg font-extrabold tracking-tight text-white">
+                h<span className="text-blue-500">Tracker</span>
+              </span>
             </button>
-          </div>
-        </header>
+
+            <div className="flex items-center gap-2">
+              <PWAInstallButton variant="compact" />
+              <button
+                type="button"
+                onClick={() => handleSwitchTab('settings')}
+                aria-label="Impostazioni profilo"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full cursor-pointer"
+              >
+                {user.photoURL ? (
+                  <img
+                    src={user.photoURL}
+                    alt={settings.nome_utente}
+                    referrerPolicy="no-referrer"
+                    className="h-8 w-8 rounded-full object-cover border border-line"
+                  />
+                ) : (
+                  <div className="h-8 w-8 rounded-full bg-gradient-to-br from-blue-600 to-cyan-500 flex items-center justify-center font-display text-xs font-extrabold text-white">
+                    {initials}
+                  </div>
+                )}
+              </button>
+            </div>
+          </header>
+
+          {!isOnline && (
+            <div className="bg-amber-500/15 border-b border-amber-500/30 px-4 py-2 text-xs text-amber-200 flex items-center justify-center gap-2">
+              <WifiOff className="h-3.5 w-3.5 shrink-0" />
+              <span>Sei offline — le modifiche verranno sincronizzate al ritorno della rete.</span>
+            </div>
+          )}
+        </div>
 
         {/* Active View */}
-        <main className="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-24 lg:pb-10">
+        <main className="flex-1 w-full px-safe pb-nav">
+          <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pt-5">
           {activeTab === 'dashboard' && (
             <DashboardView
               giorni={giorni}
@@ -715,12 +720,13 @@ export default function App() {
               onOpenExport={() => setExportModalOpen(true)}
             />
           )}
+          </div>
         </main>
 
         {/* Mobile Bottom Navigation Bar */}
         <nav
           aria-label="Navigazione mobile"
-          className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-app/95 backdrop-blur-xl border-t border-line pb-safe"
+          className="app-bar lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-app border-t border-line pb-safe px-safe"
         >
           <div className="grid grid-cols-5 h-16 max-w-lg mx-auto px-1">
             {NAV_ITEMS.map((item) => {
@@ -796,7 +802,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className={`fixed top-5 left-1/2 -translate-x-1/2 z-[70] px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-semibold shadow-2xl border backdrop-blur-md max-w-[90vw] text-center ${
+          className={`top-toast fixed left-1/2 -translate-x-1/2 z-[70] px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-semibold shadow-2xl border backdrop-blur-md max-w-[90vw] text-center ${
             toast.isErr
               ? 'bg-red-950/90 border-red-500/50 text-red-200'
               : 'bg-surface/95 border-emerald-500/40 text-emerald-300'

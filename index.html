@@ -12,7 +12,9 @@
     <meta name="theme-color" content="#090c13" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- Not black-translucent: with it iOS 26+ draws its own blur over the first ~110px of the
+         installed app, header included. iOS reads this only when the icon is added to the Home Screen. -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="hTracker" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <link rel="icon" href="./favicon.ico" sizes="48x48" />

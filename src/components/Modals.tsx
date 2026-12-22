@@ -73,7 +73,7 @@ const ModalShell: React.FC<ModalShellProps> = ({ open, onClose, title, children 
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-md max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-surface border-t sm:border border-line p-6 shadow-2xl"
+        className="w-full sm:max-w-md sheet-safe overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-surface border-t sm:border border-line px-6 pt-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="sm:hidden w-10 h-1 rounded-full bg-white/20 mx-auto mb-4" />
@@ -117,7 +117,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 backdrop-blur-md p-4"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 backdrop-blur-md p-overlay"
       onClick={onCancel}
     >
       <div

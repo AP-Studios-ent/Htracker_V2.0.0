@@ -12,7 +12,7 @@ interface LoginScreenProps {
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, authError, loading }) => {
   return (
-    <div className="min-h-dvh bg-app text-slate-100 flex flex-col items-center justify-center px-5 py-10 relative overflow-hidden">
+    <div className="min-h-dvh bg-app text-slate-100 flex flex-col items-center justify-center pt-safe pb-safe px-safe relative overflow-hidden">
       {/* Subtle radial atmosphere */}
       <div
         className="pointer-events-none fixed inset-0"
@@ -22,7 +22,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, authError, lo
         }}
       />
 
-      <div className="relative z-10 w-full max-w-md">
+      <div className="relative z-10 w-full max-w-md px-5 py-10">
         {/* Brand mark */}
         <div className="flex flex-col items-center text-center mb-8">
           <div className="mb-5 rounded-[28px] p-3 bg-surface border border-line shadow-2xl shadow-blue-950/40">

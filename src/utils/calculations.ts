@@ -155,6 +155,11 @@ export function isGiornoFestivo(iso?: string): boolean {
   return d.getDay() === 0 || isFestivo(iso);
 }
 
+/** A day off that uses up vacation. On Saturday it is only a note on the calendar: 0 hours, 0 days. */
+export function isFerieConteggiata(g: Pick<Giorno, 'is_ferie' | 'is_sabato'>): boolean {
+  return g.is_ferie && !g.is_sabato;
+}
+
 export function calcExtra(
   oreTot: number,
   isSabato: boolean,
@@ -166,7 +171,7 @@ export function calcExtra(
   const ordBase = Number(s.ore_ordinarie ?? 8);
   const ordSabato = Number(s.ore_ordinarie_sabato ?? 0);
   if (isFerie) {
-    return { ordinarie: isSabato ? ordSabato : ordBase, straordinarie: 0 };
+    return { ordinarie: isSabato ? 0 : ordBase, straordinarie: 0 };
   }
   const threshold = isGiornoFestivo(iso) ? 0 : isSabato ? ordSabato : ordBase;
   const safeOre = Math.max(0, Number(oreTot || 0));
@@ -213,8 +218,11 @@ export function computeMonth(
   let totRicavi = 0;
   let totTrasferta = 0;
   let totFerie = 0;
+  let totGiorni = 0;
 
   for (const g of gg) {
+    if (g.is_ferie && !isFerieConteggiata(g)) continue;
+    totGiorni++;
     if (g.is_ferie) {
       totFerie++;
       totOrd += calcExtra(0, g.is_sabato, true, settings, g.data).ordinarie;
@@ -237,6 +245,7 @@ export function computeMonth(
     trasferta: totTrasferta,
     totale: totRicavi + totTrasferta,
     ferie: totFerie,
+    giorniContati: totGiorni,
   };
 }
 

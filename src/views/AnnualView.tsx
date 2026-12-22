@@ -8,6 +8,7 @@ import {
   fmtHours,
   formatItalianDate,
   getTrasfertaVal,
+  isFerieConteggiata,
 } from '../utils/calculations';
 import { AnnualEarningsChart } from '../components/LazyCharts';
 import { SegmentedToggle } from '../components/SegmentedToggle';
@@ -48,7 +49,7 @@ export const AnnualView: React.FC<AnnualViewProps> = ({
 
     ggAnno.forEach((g) => {
       if (g.is_ferie) {
-        totFerie++;
+        if (isFerieConteggiata(g)) totFerie++;
       } else {
         const c = calcExtra(g.ore_totali, g.is_sabato, false, settings, g.data);
         totRicavi += ricavoExtra(c.straordinarie, settings, g.data);

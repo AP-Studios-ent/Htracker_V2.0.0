@@ -6,6 +6,7 @@ import {
   fmtHours,
   formatItalianDate,
   getTrasfertaVal,
+  isFerieConteggiata,
   MONTHS_IT,
   ricavoExtra,
 } from './calculations';
@@ -57,7 +58,7 @@ export function buildCsvBlob(
       g.data,
       weekday,
       g.is_ferie ? 'FERIE' : 'LAVORO',
-      g.ore_totali,
+      g.is_ferie && !isFerieConteggiata(g) ? 0 : g.ore_totali,
       c.straordinarie,
       g.is_trasferta ? 'SI' : 'NO',
       g.is_trasferta ? g.tariffa_trasferta || 'italia' : '',
@@ -113,7 +114,7 @@ export async function buildPdfBlob(
     const c = calcExtra(g.ore_totali, g.is_sabato, g.is_ferie, settings, g.data);
     const trasfVal = getTrasfertaVal(g, settings);
     if (g.is_ferie) {
-      totFerie++;
+      if (isFerieConteggiata(g)) totFerie++;
       totOre += c.ordinarie;
     } else {
       totOre += g.ore_totali;

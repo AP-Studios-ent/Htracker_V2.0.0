@@ -139,6 +139,8 @@ export const DayEditor: React.FC<DayEditorProps> = ({
 
   if (!open) return null;
 
+  const isSabato = new Date(`${date}T12:00:00`).getDay() === 6;
+
   const handleSave = async () => {
     if (!date) {
       onError('Seleziona una data');
@@ -240,7 +242,7 @@ export const DayEditor: React.FC<DayEditorProps> = ({
           <div className={`${sectionCls} px-4 divide-y divide-line`}>
             <Toggle
               label="Giorno di ferie"
-              hint={`Conta ${fmtHours(settings.ore_ordinarie)}h ordinarie`}
+              hint={isSabato ? 'Di sabato non viene conteggiato' : `Conta ${fmtHours(settings.ore_ordinarie)}h ordinarie`}
               icon={Palmtree}
               checked={isFerie}
               color="bg-cyan-500"
